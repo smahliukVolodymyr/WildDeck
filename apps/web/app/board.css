@@ -280,3 +280,14 @@ body:has(.board) header {
     scale: 1;
   }
 }
+.board .actions button.uno-alert {
+  color: var(--color-print);
+  background: var(--color-gold);
+  border-color: var(--color-gold);
+  box-shadow: 0 0 0 3px var(--color-selected);
+}
+@media (max-width: 360px) {
+  .board .actions button.uno-alert {
+    padding-inline: 10px;
+  }
+}

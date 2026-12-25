@@ -4,7 +4,7 @@ import "./turn-wheel.css";
 
 type WheelState = Pick<
   ReturnType<Room["view"]>,
-  "players" | "turn" | "dir" | "left" | "me"
+  "players" | "turn" | "dir" | "left" | "me" | "unoSeat"
 >;
 
 export function TurnWheel({
@@ -23,7 +23,11 @@ export function TurnWheel({
   const current = name(turn);
   const next = name((turn + dir + players.length) % players.length);
   const clockwise = dir === 1;
-  const duration = players[turn].bot ? 2 : 30;
+  const duration = players[turn].bot
+    ? state.unoSeat != null || left > 2
+      ? 5
+      : 2
+    : 30;
   const progress = Math.min(1, Math.max(0, left / duration));
   const direction = english
     ? clockwise

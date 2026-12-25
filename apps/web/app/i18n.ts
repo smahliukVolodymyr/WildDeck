@@ -43,6 +43,9 @@
   seconds: "с",
   draw: "Взяти",
   last: "УНО!",
+  catchUno: "Спіймати!",
+  missedUno: (name: string) => name + " • залишилася одна карта!",
+  claimUno: "Залишилася одна карта! Натисни «УНО!»",
   pending: (card: string, total: number) =>
     `Зіграй ${card} або візьми ${total}.`,
   play: "Зіграти",
@@ -75,7 +78,7 @@
     ],
     [
       "Коли сказати «УНО!»",
-      "Залишиться одна карта? Натисни «УНО!», потім «Зіграти». Без оголошення добереш дві.",
+      "Натисни «УНО!» перед ходом, що залишить одну карту, або одразу після. До наступного ходу суперники можуть натиснути «Спіймати!». Якщо вони швидші, ти добереш дві карти. Якщо ніхто не натиснув, штрафу немає.",
     ],
     [
       "Добір і час",
@@ -152,6 +155,9 @@ const en: typeof uk = {
   seconds: "s",
   draw: "Draw",
   last: "UNO!",
+  catchUno: "Catch!",
+  missedUno: (name: string) => name + " • one card left!",
+  claimUno: "One card left! Tap UNO!",
   pending: (card, total) => `Play ${card} or draw ${total}.`,
   play: "Play",
   victory: "Winner!",
@@ -173,7 +179,7 @@ const en: typeof uk = {
     ],
     [
       "Call UNO!",
-      "Leaving one card? Tap UNO! before Play or draw two as a penalty.",
+      "Tap UNO! before playing down to one card or immediately after. Opponents can tap Catch! until the next move. If they beat you, draw two. If nobody responds, there is no penalty.",
     ],
     [
       "Draw and pass",

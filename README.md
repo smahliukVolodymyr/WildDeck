@@ -25,7 +25,7 @@ Each player starts with seven cards, including on rematches. Choose **Classic** 
 - **Draw until a match** keeps drawing until the first playable card or an empty reserve. Otherwise, draw one to pass.
 - **Penalty stacking** is an optional house rule for any combination. Respond to a +2 with another +2 or to a +4 with another +4. Play one penalty card at a time. Drawing or timing out collects the accumulated penalty and passes the turn. With stacking disabled, the next player immediately draws and skips a turn.
 
-A +2 has a fixed color. Both +4 and the color-change card let you choose the next color before confirming your move. Only +4 adds a penalty. Select **UNO!** before confirming a play that leaves one card. The full rules are available in the game.
+A +2 has a fixed color. Both +4 and the color-change card let you choose the next color before confirming your move. Only +4 adds a penalty. Call **UNO!** before playing down to one card or immediately afterward. Until the next valid move, an opponent can press **Catch!** to make the player draw two cards. The first response accepted by the server wins. An unchallenged player receives no penalty. Bots can miss calls and respond with a randomized delay. The full rules are available in the game.
 
 ## Architecture
 

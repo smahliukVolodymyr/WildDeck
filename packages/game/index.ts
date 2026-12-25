@@ -52,6 +52,38 @@ export class Room {
   drawUntil = false;
   stacking = false;
   pending = 0;
+  unoSeat: number | null = null;
+  private reaction: { seat: number; at: number } | null = null;
+  private clearUno() {
+    this.unoSeat = null;
+    this.reaction = null;
+  }
+  private openUno(player: Player, now: number) {
+    this.unoSeat = this.p.indexOf(player);
+    const bots = this.p.flatMap((p, seat) => (p.bot ? [seat] : []));
+    if (bots.length)
+      this.reaction = {
+        seat: bots[randomInt(bots.length)],
+        at: now + randomInt(2500, 4100),
+      };
+  }
+  respondUno(actor: Player, action: "uno" | "catch", revision: number) {
+    if (
+      this.phase !== "play" ||
+      revision !== this.rev ||
+      this.unoSeat === null ||
+      !this.p.includes(actor)
+    )
+      return false;
+    const target = this.p[this.unoSeat];
+    if ((actor === target) !== (action === "uno") || target.hand.length !== 1)
+      return false;
+    this.clearUno();
+    if (actor === target) this.note = target.name + " • УНО!";
+    else this.note = target.name + " • штраф +" + this.drawPenalty(target, 2);
+    // This resolves a side action, preserving the current turn and deadline.
+    return true;
+  }
   private wildColor = 0;
   note = "";
   seen = Date.now();
@@ -87,7 +119,8 @@ export class Room {
   }
   timer(t: number) {
     this.rev++;
-    this.end = t + (this.current.bot ? 1350 : 30000);
+    this.end =
+      t + (this.current.bot ? (this.unoSeat === null ? 1350 : 4800) : 30000);
   }
   start(t: number) {
     if (this.p.length < 2 || this.phase === "play")
@@ -98,6 +131,7 @@ export class Room {
     this.pile = deck.splice(openers[randomInt(openers.length)], 1);
     this.deck = shuffle(deck);
     this.pending = 0;
+    this.clearUno();
     this.wildColor = 0;
     this.p.forEach((x) => (x.hand = this.deck.splice(-initialHandSize)));
     this.turn = 0;
@@ -128,6 +162,7 @@ export class Room {
     const p = this.current;
     if (!Array.isArray(ids)) throw new GameError("Помилка ходу");
     if (!ids.length) {
+      this.clearUno();
       let n = 0;
       if (this.pending > 0) {
         // Paying a stack ends the turn, even on timeout or when drawing until a match.
@@ -167,6 +202,7 @@ export class Room {
           throw new GameError("Обери колір");
         this.wildColor = chosenColor;
       }
+      this.clearUno();
       p.hand = p.hand.filter((c) => !ids.includes(c));
       this.pile.push(...ids);
       this.note =
@@ -196,11 +232,7 @@ export class Room {
       }
       if (p.hand.length === 1) {
         if (call) this.note += " • УНО!";
-        else {
-          this.draw(p);
-          this.draw(p);
-          this.note += " • штраф +2";
-        }
+        else this.openUno(p, t);
       }
       if (r === 7) this.dir *= -1;
       if (r === 9) {
@@ -223,7 +255,16 @@ export class Room {
     this.timer(t);
   }
   tick(now: number) {
-    for (let i = 0; i < 300 && this.phase === "play" && now >= this.end; i++) {
+    for (let i = 0; i < 300 && this.phase === "play"; i++) {
+      if (this.reaction && this.reaction.at <= Math.min(now, this.end)) {
+        const { seat } = this.reaction;
+        this.respondUno(
+          this.p[seat],
+          seat === this.unoSeat ? "uno" : "catch",
+          this.rev,
+        );
+      }
+      if (now < this.end) break;
       const p = this.current,
         c = p.hand.find((x) => this.fits(x));
       const ids =
@@ -237,7 +278,7 @@ export class Room {
             ];
       this.move(
         ids,
-        true,
+        !p.bot || randomInt(3) !== 0,
         this.end,
         !p.bot,
         ids.length && wild(ids[0]) ? preferredColor(p.hand) : undefined,
@@ -251,6 +292,7 @@ export class Room {
       drawUntil: this.drawUntil ?? this.combo,
       stacking: this.stacking,
       pending: this.pending,
+      unoSeat: this.unoSeat,
       activeColor: this.activeColor,
       top: this.top,
       turn: this.turn,

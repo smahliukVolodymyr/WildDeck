@@ -13,7 +13,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:browser": "node tests/browser.mjs && node tests/controls.mjs",
-    "demo": "node tests/demo.mjs"
+    "demo": "node tests/demo.mjs",
+    "test:catch": "node tests/catch.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.66.1",

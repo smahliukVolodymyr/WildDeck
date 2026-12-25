@@ -138,7 +138,13 @@ export default function Home() {
     };
     const t = setInterval(
       refresh,
-      s.phase === "play" ? 1500 : s.phase === "win" ? 8000 : 4000,
+      s.phase === "play"
+        ? s.unoSeat != null
+          ? 450
+          : 1500
+        : s.phase === "win"
+          ? 8000
+          : 4000,
     );
     document.addEventListener("visibilitychange", refresh);
     return () => {
@@ -150,6 +156,11 @@ export default function Home() {
     host = s?.me === 0,
     playing = s?.phase === "play",
     choosing = ids.length > 0 && wild(ids[0]);
+  const openSeat = s?.unoSeat;
+  const selfCall = openSeat != null && openSeat === s?.me;
+  const canDeclare =
+    mine && ids.length > 0 && s?.hand.length === ids.length + 1;
+  const catching = !selfCall && !canDeclare && (!mine || openSeat != null);
   return (
     <>
       <header>
@@ -309,9 +320,13 @@ export default function Home() {
                 <Card c={s.top} activeColor={s.activeColor} key={s.top} />
               </div>
               <p role="status">
-                {s.pending > 0 && mine
-                  ? t.pending(symbols[rank(s.top)], s.pending)
-                  : translate(s.note, english)}
+                {openSeat != null
+                  ? selfCall
+                    ? t.claimUno
+                    : t.missedUno(playerName(s.players[openSeat]))
+                  : s.pending > 0 && mine
+                    ? t.pending(symbols[rank(s.top)], s.pending)
+                    : translate(s.note, english)}
               </p>
               <div className="hand">
                 {s.hand.map((c) => {
@@ -418,11 +433,21 @@ export default function Home() {
               )}
               <div className="actions">
                 <button
-                  className={call ? "on" : ""}
-                  disabled={!mine || s.hand.length - ids.length !== 1}
-                  onClick={() => say(!call)}
+                  className={
+                    openSeat != null && !canDeclare
+                      ? "uno-alert"
+                      : call
+                        ? "on"
+                        : ""
+                  }
+                  disabled={openSeat == null && !canDeclare}
+                  onClick={() => {
+                    if (selfCall) void send("uno");
+                    else if (canDeclare) say(!call);
+                    else if (openSeat != null) void send("catch");
+                  }}
                 >
-                  {t.last} {call ? "✓" : ""}
+                  {catching ? t.catchUno : t.last} {call ? "✓" : ""}
                 </button>
                 <button
                   className="primary"

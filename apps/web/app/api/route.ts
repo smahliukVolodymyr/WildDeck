@@ -66,6 +66,7 @@ export async function POST(req: Request) {
       }
       if (!p) throw new GameError("Увійди в кімнату");
       if (!store) r.seen = now;
+      if (action === "uno" || action === "catch") r.respondUno(p, action, rev);
       if (p === r.p[0]) {
         if (action === "bot") {
           const i = r.p.length;

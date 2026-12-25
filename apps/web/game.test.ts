@@ -146,10 +146,18 @@ test("invalid, duplicate and unowned cards leave state unchanged", () => {
     assert.throws(() => r.move(ids, false, 1));
   assert.equal(JSON.stringify(r), before);
 });
-test("missing last call draws two", () => {
+test("missing a call opens a single catch opportunity", () => {
   const r = table();
   r.current.hand = [1, 2];
   r.move([1], false, 1);
+  assert.equal(r.p[0].hand.length, 1);
+  assert.equal(r.unoSeat, 0);
+  const deadline = r.end;
+  assert.ok(r.respondUno(r.p[1], "catch", r.rev));
+  assert.equal(r.respondUno(r.p[2], "catch", r.rev), false);
+  assert.equal(r.respondUno(r.p[0], "uno", r.rev), false);
+  assert.equal(r.end, deadline);
+  assert.equal(r.turn, 1);
   assert.equal(r.p[0].hand.length, 3);
 });
 test("draw until match works even with single-card turns", () => {
@@ -281,3 +289,51 @@ for (const wild of [11, 144]) {
     },
   );
 }
+test("late UNO wins the race without changing the next turn", () => {
+  const r = table();
+  r.p[0].hand = [1, 2];
+  r.move([1], false, 1);
+  assert.equal(r.respondUno(r.p[1], "uno", r.rev), false);
+  assert.equal(r.respondUno(r.p[0], "catch", r.rev), false);
+  assert.equal(r.respondUno(r.p[0], "uno", r.rev), true);
+  assert.equal(r.respondUno(r.p[1], "catch", r.rev), false);
+  assert.equal(r.p[0].hand.length, 1);
+  assert.equal(r.turn, 1);
+});
+test("only the next valid move closes the previous chance, even across a restore", () => {
+  const r = table();
+  r.p[0].hand = [1, 2];
+  r.p[1].hand = [3, 4];
+  r.move([1], false, 1);
+  const rev = r.rev;
+  const restored = Object.assign(new Room(), JSON.parse(JSON.stringify(r)));
+  assert.throws(() => restored.move([144], false, 2));
+  assert.equal(restored.unoSeat, 0);
+  restored.move([3], false, 3);
+  assert.equal(restored.unoSeat, 1);
+  assert.equal(restored.respondUno(restored.p[2], "catch", rev), false);
+  assert.equal(restored.p[0].hand.length, 1);
+  restored.move([], false, 4);
+  assert.equal(restored.unoSeat, null);
+  assert.equal(restored.p[1].hand.length, 1);
+});
+test("bots allow time to call and then catch an unannounced combo", () => {
+  const r = table();
+  r.combo = true;
+  r.p[0].hand = [1, 13, 2];
+  r.p[1].bot = true;
+  r.move([1, 13], false, 1);
+  r.tick(2000);
+  assert.equal(r.unoSeat, 0);
+  r.tick(4200);
+  assert.equal(r.unoSeat, null);
+  assert.equal(r.p[0].hand.length, 3);
+  assert.equal(r.turn, 1);
+});
+test("predeclared UNO never exposes a catch action", () => {
+  const r = table();
+  r.p[0].hand = [1, 2];
+  r.move([1], true, 1);
+  assert.equal(r.unoSeat, null);
+  assert.equal(r.respondUno(r.p[2], "catch", r.rev), false);
+});

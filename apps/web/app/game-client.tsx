@@ -223,8 +223,10 @@ export default function Home() {
           </section>
         </main>
       ) : (
-        <article>
-          <RuleSummary state={s} t={t} />
+        <article className={playing ? "board" : undefined}>
+          <div className="room-meta">
+            <RuleSummary state={s} t={t} />
+          </div>
           <PlayerRoster state={s} playerName={playerName} you={t.you} />
           {s.phase === "lobby" ? (
             <section className="box lobby">

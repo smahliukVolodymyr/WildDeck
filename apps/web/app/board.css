@@ -1,0 +1,233 @@
+/* Reserve room for the controls before allocating free space to the table. */
+body:has(.board) {
+  --header-size: clamp(52px, 9dvh, 90px);
+  min-height: 100dvh;
+}
+body:has(.board) header {
+  height: var(--header-size);
+  padding-block: 0;
+}
+.board {
+  --card-height: clamp(86px, min(19dvh, 32vw), 156px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  width: 100%;
+  max-width: 1280px;
+  min-height: calc(100dvh - var(--header-size));
+  margin-inline: auto;
+  padding: 4px 12px max(8px, env(safe-area-inset-bottom));
+  gap: clamp(3px, 0.8dvh, 12px);
+}
+.board
+  :is(p, h2, .people, .hand, .table, .actions, .color-picker, .room-settings) {
+  margin: 0;
+}
+.board .room-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.board .people {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  gap: 6px;
+}
+.board .people div {
+  padding: 5px 8px;
+}
+.board .people span {
+  min-width: 0;
+}
+.board .people svg {
+  flex: none;
+}
+.board h2 {
+  font-size: clamp(18px, 3.5dvh, 30px);
+  line-height: 1.15;
+}
+.board .hand {
+  width: 100%;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  justify-content: safe center;
+  overflow-x: auto;
+  padding: 30px 8px 7px;
+  margin-top: -10px;
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+}
+.board .hand button {
+  flex: none;
+  position: relative;
+}
+.board :is(.card, .back) {
+  height: var(--card-height);
+  width: calc(var(--card-height) * 0.69);
+  font-size: calc(var(--card-height) * 0.36);
+  border-radius: calc(var(--card-height) * 0.105);
+  border-width: clamp(2px, 0.45dvh, 4px);
+}
+.board .actions {
+  padding: 0;
+  flex-wrap: nowrap;
+}
+.board .actions button {
+  padding: clamp(8px, 1.5dvh, 16px) 18px;
+  min-height: 44px;
+}
+.board .color-picker {
+  padding: 4px 0;
+}
+@media (max-width: 900px) {
+  .board .people {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    gap: 4px;
+  }
+  .board .people:not(:has(> :nth-child(5))) {
+    display: flex;
+  }
+  .board .people div {
+    padding: 3px 5px;
+    font-size: 13px;
+  }
+  .board .people svg {
+    width: 21px;
+    height: 21px;
+  }
+}
+@media (max-width: 650px) {
+  .board {
+    padding-inline: 6px;
+    --card-height: clamp(84px, 16dvh, 120px);
+  }
+  .board .room-meta {
+    flex-direction: column;
+    gap: 3px;
+  }
+  .board .people div {
+    flex: 1;
+  }
+  .board .people:not(:has(> :nth-child(5))) div {
+    min-width: 0;
+    max-width: 116px;
+  }
+  .board .people span {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .board .hand .card {
+    --card-height: clamp(80px, 14dvh, 106px);
+  }
+  .board .color-picker strong {
+    display: none;
+  }
+  .board .actions .primary {
+    width: 138px;
+  }
+  .board [role="status"] {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+}
+@media (max-height: 650px) {
+  .board {
+    gap: 3px;
+    --card-height: clamp(76px, 15dvh, 100px);
+  }
+  .board .hand .card {
+    --card-height: clamp(76px, 14dvh, 90px);
+  }
+  .board .room-settings {
+    display: none;
+  }
+  .board .people div {
+    padding-block: 2px;
+  }
+  .board .people svg {
+    height: 18px;
+    width: 18px;
+  }
+  .board .actions button {
+    padding-block: 6px;
+  }
+  .board .hand {
+    padding-top: 26px;
+  }
+  .board .hand button.selected {
+    transform: translateY(-10px);
+  }
+}
+@media (max-height: 510px) {
+  .board {
+    display: grid;
+    grid-template-columns: 35% minmax(0, 1fr);
+    grid-template-areas: "players players" "turn hand" "table hand" "status actions";
+    justify-items: center;
+    align-content: space-evenly;
+    padding: 2px 6px 4px;
+    --card-height: clamp(64px, 21dvh, 96px);
+  }
+  .board .room-meta {
+    display: none;
+  }
+  .board .people {
+    grid-area: players;
+    display: flex;
+    width: 100%;
+    font-size: 12px;
+  }
+  .board .people div {
+    display: flex;
+    gap: 3px;
+    min-width: 0;
+    padding: 4px;
+    font-size: 12px;
+  }
+  .board .people svg {
+    display: none;
+  }
+  .board h2 {
+    grid-area: turn;
+    font-size: 15px;
+  }
+  .board .table {
+    grid-area: table;
+    gap: 8px;
+  }
+  .board .back small {
+    font-size: 11px;
+  }
+  .board [role="status"] {
+    grid-area: status;
+    font-size: 12px;
+  }
+  .board .hand {
+    grid-area: hand;
+    margin-top: 0;
+    align-self: center;
+  }
+  .board .actions {
+    grid-area: actions;
+  }
+  .board .color-picker {
+    grid-area: table;
+    display: grid;
+    grid-template-columns: repeat(2, 42px);
+  }
+  .board .color-picker strong {
+    display: none;
+  }
+  .board:has(.color-picker) .table {
+    display: none;
+  }
+}
+.board .people b {
+  flex: none;
+  white-space: nowrap;
+}

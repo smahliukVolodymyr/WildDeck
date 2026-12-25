@@ -1,4 +1,5 @@
 ﻿import "./style.css";
+import "./board.css";
 import { siteURL, title, description, siteName } from "./site";
 import type { Metadata } from "next";
 export const metadata: Metadata = {

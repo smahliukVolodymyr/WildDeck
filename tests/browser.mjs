@@ -48,9 +48,27 @@ try {
   await page.reload();
   await page.locator(".hand").waitFor();
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
-  for (const width of [320, 375, 430, 1280]) {
-    await page.setViewportSize({ width, height: 700 });
+  for (const [width, height] of [
+    [320, 568],
+    [375, 667],
+    [430, 932],
+    [1280, 678],
+    [1024, 600],
+    [844, 390],
+    [568, 320],
+    [1366, 630],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
     await check();
+    const bounds = await page.evaluate(() => ({
+      height: document.documentElement.scrollHeight,
+      bottom: document.querySelector(".actions").getBoundingClientRect().bottom,
+    }));
+    assert.ok(
+      bounds.height <= height && bounds.bottom <= height,
+      JSON.stringify({ width, height, bounds }),
+    );
     assert.equal(await page.locator(".people div").count(), 8);
   }
   await page.click(".back");

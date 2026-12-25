@@ -1,4 +1,4 @@
-import { chromium } from "playwright-core";
+﻿import { chromium } from "playwright-core";
 import { setTimeout as wait } from "node:timers/promises";
 const url = process.env.GAME_URL || "http://localhost:3000/";
 if (!["127.0.0.1", "localhost"].includes(new URL(url).hostname))
@@ -11,6 +11,7 @@ const screenSize = await (
 await probe.close();
 const width = Math.floor(screenSize[0] / 2);
 const windows = [];
+let manual = false;
 async function open(seat) {
   const browser = await chromium.launch({
     channel,
@@ -90,23 +91,57 @@ try {
   await a.click(".primary");
   await a.locator(".hand").waitFor();
   console.log("Playing", a.url(), screenSize);
+  for (const p of [a, b]) {
+    await p.exposeFunction("toggleDemo", () => {
+      manual = !manual;
+      console.log(manual ? "Manual" : "Auto");
+    });
+    await p.evaluate(() => {
+      window.addEventListener("keydown", (event) => {
+        if (
+          event.code === "KeyP" &&
+          !event.repeat &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey
+        )
+          window.toggleDemo();
+      });
+    });
+  }
   while (!a.isClosed() && !b.isClosed()) {
     await wait(1700);
-    if (await a.locator("article h1").count()) {
-      await wait(4800);
-      await a.click("article .primary");
-      continue;
-    }
-    for (const p of [a, b]) {
-      if (await p.locator(".back:enabled").count()) {
-        console.log("Turn", await p.locator("article h2").innerText());
-        await play(p);
-        break;
+    if (manual) continue;
+    try {
+      if (
+        (await a.locator("dialog[open]").count()) ||
+        (await b.locator("dialog[open]").count())
+      )
+        continue;
+      if (await a.locator("article h1").count()) {
+        await wait(4800);
+        if (!manual && (await a.locator("article h1").count()))
+          await a.click("article .primary");
+        continue;
       }
+      for (const p of [a, b]) {
+        if (await p.locator(".back:enabled").count()) {
+          console.log("Turn", await p.locator("article h2").innerText());
+          await play(p);
+          break;
+        }
+      }
+    } catch (error) {
+      console.warn(error.message);
     }
   }
 } catch (e) {
   console.error(e);
-} finally {
-  for (const w of windows) await w.close();
+}
+// Keep each demo window available for manual testing until the user closes it.
+while (windows.some((w) => w.isConnected())) {
+  for (const w of windows)
+    if (w.isConnected() && w.contexts().every((c) => c.pages().length === 0))
+      await w.close();
+  await wait(1000);
 }

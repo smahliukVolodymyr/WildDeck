@@ -15,7 +15,7 @@ Open [localhost:3000](http://localhost:3000), choose a nickname and avatar, and 
 
 ## Watch a live demo
 
-With the local game running on port 3000, run `npm run demo` in another terminal. Two isolated Chrome windows show automated players alongside two server bots. Rematches start automatically. Close either demo window to stop both. Set GAME_URL for another localhost port.
+With the local game running on port 3000, run `npm run demo` in another terminal. Two isolated Chrome windows show automated players alongside two server bots. Rematches start automatically. Press P in either window to toggle manual play for both seats. Server timers and bots keep running. Close each window separately when finished. Set GAME_URL for another localhost port.
 
 ## Room settings
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Room, player } from "./game";
+import { Room, player } from "@barva/game";
 import { POST } from "./app/api/route";
 test("eight seats, timeout and privacy", () => {
   const r = new Room();

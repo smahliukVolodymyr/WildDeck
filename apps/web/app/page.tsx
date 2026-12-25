@@ -10,7 +10,7 @@ import {
   Users,
   ChevronRight,
 } from "lucide-react";
-import type { Room } from "../game";
+import type { Room } from "@barva/game";
 const faces = Array.from("🦊🐼🐸🐳🐯🐨🐙🐥"),
   symbols = ["1", "2", "3", "4", "5", "6", "7", "↺", "⊘", "⇄", "+2"],
   marks = ["●", "✦", "▲", "◆"];

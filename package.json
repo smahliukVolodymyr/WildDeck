@@ -1,26 +1,14 @@
 {
   "name": "barva",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "test": "tsx --test game.test.ts",
-    "dev": "next dev --webpack",
-    "build": "next build --webpack",
-    "start": "next start"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "dependencies": {
-    "@types/node": "^22.20.8",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "lucide-react": "^1.96.0",
-    "next": "^16.5.3",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "tsx": "^4.23.16",
-    "typescript": "^5.9.3"
+    "dev": "npm run dev -w @barva/web",
+    "build": "npm run build -w @barva/web",
+    "start": "npm run start -w @barva/web",
+    "test": "npm run test -w @barva/web"
   }
 }

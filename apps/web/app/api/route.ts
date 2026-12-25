@@ -1,4 +1,4 @@
-import { Room, player } from "../../game";
+import { Room, player } from "@barva/game";
 import { randomBytes } from "node:crypto";
 const g = globalThis as typeof globalThis & { rooms?: Map<string, Room> };
 const rooms = (g.rooms ??= new Map<string, Room>());

@@ -9,6 +9,7 @@ const messages = new Map<string, string>([
   ["Потрібно хоча б двоє", "At least two players are needed"],
   ["Помилка ходу", "Invalid move"],
   ["Перевір вибрані карти", "Check your selected cards"],
+  ["Обери колір", "Choose a color"],
   ["Спробуй ще раз", "Try again"],
   ["Некоректне запрошення", "Invalid invitation"],
   ["Кімната недоступна", "Room unavailable"],
@@ -24,8 +25,10 @@ const actions = new Map<string, string>([
   ["Пропуск", "Skip"],
   ["Обмін", "Swap"],
   ["Добір +2", "Draw +2"],
+  ["Добір +4", "Draw +4"],
+  ["Зміна кольору", "Wild"],
   ["час вийшов", "Time up"],
-  ["Остання!", "Last card!"],
+  ["УНО!", "UNO!"],
   ["штраф +2", "Penalty +2"],
   ["запас порожній, хід передано", "Empty deck, turn passed"],
 ]);
@@ -43,7 +46,7 @@ export function translate(text: string, english: boolean): string {
   const parts = text.split(" • ");
   if (parts.length === 1) return botName(text);
   const detail = parts.pop()!;
-  const hasExtra = detail === "Остання!" || detail === "штраф +2";
+  const hasExtra = detail === "УНО!" || detail === "штраф +2";
   const hasTimeout = parts.at(-1) === "час вийшов";
   const previous =
     parts.length > 1 && (hasExtra || hasTimeout) ? parts.pop() : undefined;

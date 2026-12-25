@@ -1,4 +1,4 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import { Room, player } from "@barva/game";
 import { POST } from "./app/api/route";
@@ -10,7 +10,7 @@ test("eight seats, timeout and privacy", () => {
   r.start(0);
   r.tick(30000);
   assert.equal(r.turn, 1);
-  assert.equal(r.p[0].hand.length, 7);
+  assert.equal(r.p[0].hand.length, 8);
   assert.ok(!JSON.stringify(r.view(r.current)).includes(r.p[0].key));
 });
 test("combo and last call", () => {
@@ -19,11 +19,11 @@ test("combo and last call", () => {
   r.add(player("B", 2));
   r.start(0);
   r.pile = [0];
-  r.current.hand = [1, 12, 4];
-  assert.throws(() => r.move([1, 12], true, 2));
+  r.current.hand = [1, 13, 4];
+  assert.throws(() => r.move([1, 13], true, 2));
   r.combo = true;
-  r.move([1, 12], true, 3);
-  assert.equal(r.top, 12);
+  r.move([1, 13], true, 3);
+  assert.equal(r.top, 13);
   assert.equal(r.p[0].hand.length, 1);
 });
 test("bots finish with all cards accounted for", () => {
@@ -36,7 +36,7 @@ test("bots finish with all cards accounted for", () => {
     assert.equal(r.phase, "win");
     assert.equal(
       new Set([...r.deck, ...r.pile, ...r.p.flatMap((p) => p.hand)]).size,
-      132,
+      148,
     );
   }
 });
@@ -56,7 +56,7 @@ test("join, reload, reject duplicate move", async () => {
   assert.deepEqual((await api({ id, key, action: "poll" })).hand, a.hand);
   const move = { id, key, rev: a.rev, action: "move", ids: [] };
   await api(move);
-  assert.equal((await api(move)).hand.length, 7);
+  assert.equal((await api(move)).hand.length, 8);
   assert.equal((await api({ id, key: b.key, action: "poll" })).turn, 1);
 });
 test("bot names avoid collisions and only the host can remove a bot before a human seat", async () => {
@@ -75,9 +75,9 @@ test("bot names avoid collisions and only the host can remove a bot before a hum
   assert.equal((await api({ action: "poll", id, key: guest.key })).me, 1);
 });
 test("English notes preserve player names, card counts and callouts", () => {
-  const note = "Бот 2 • Розворот ×3 • Остання!";
+  const note = "Бот 2 • Розворот ×3 • УНО!";
   assert.equal(translate(note, false), note);
-  assert.equal(translate(note, true), "Bot 2 • Reverse ×3 • Last card!");
+  assert.equal(translate(note, true), "Bot 2 • Reverse ×3 • UNO!");
   assert.equal(translate("Бот 7", true), "Bot 7");
   assert.equal(
     translate("Оля • час вийшов • добір 1", true),
@@ -110,7 +110,7 @@ test("recycle discards without moving the top, then pass if empty", () => {
   const n = r.pile.length - 1;
   for (let i = 0; i < n; i++) assert.ok(r.draw(r.p[i % 8]));
   assert.deepEqual(r.pile, [top]);
-  assert.equal(new Set([top, ...r.p.flatMap((x) => x.hand)]).size, 132);
+  assert.equal(new Set([top, ...r.p.flatMap((x) => x.hand)]).size, 148);
   r.move([], false, 1);
   assert.equal(r.turn, 1);
   assert.equal(r.top, top);
@@ -126,22 +126,23 @@ for (const [card, turn, dir, extra] of [
   [7, 2, -1, 0],
   [8, 2, 1, 0],
   [10, 2, 1, 2],
+  [11, 2, 1, 4],
 ]) {
   test("special card " + card, () => {
     const r = table();
     r.current.hand = [card, 3, 4];
-    r.move([card], false, 1);
+    r.move([card], false, 1, false, card === 11 ? 1 : undefined);
     assert.equal(r.turn, turn);
     assert.equal(r.dir, dir);
-    assert.equal(r.p[1].hand.length, 6 + extra);
+    assert.equal(r.p[1].hand.length, 7 + extra);
   });
 }
 test("invalid, duplicate and unowned cards leave state unchanged", () => {
   const r = table();
   r.combo = true;
-  r.current.hand = [1, 12, 13];
+  r.current.hand = [1, 13, 14];
   const before = JSON.stringify(r);
-  for (const ids of [[13], [1, 1], [1, 13], [3]])
+  for (const ids of [[14], [1, 1], [1, 14], [3]])
     assert.throws(() => r.move(ids, false, 1));
   assert.equal(JSON.stringify(r), before);
 });
@@ -151,12 +152,12 @@ test("missing last call draws two", () => {
   r.move([1], false, 1);
   assert.equal(r.p[0].hand.length, 3);
 });
-test("combo draws through first match", () => {
+test("draw until match works even with single-card turns", () => {
   const r = table();
-  r.combo = true;
-  r.deck = [4, 11, 13, 14];
+  r.drawUntil = true;
+  r.deck = [4, 12, 13, 14];
   r.move([], false, 1);
-  assert.deepEqual(r.p[0].hand.slice(-3), [14, 13, 11]);
+  assert.deepEqual(r.p[0].hand.slice(-3), [14, 13, 12]);
   assert.equal(r.turn, 1);
 });
 test("winning move ends timer and rematch deals fresh hands", () => {
@@ -169,7 +170,114 @@ test("winning move ends timer and rematch deals fresh hands", () => {
   r.start(1000000);
   assert.deepEqual(
     r.p.map((x) => x.hand.length),
-    [6, 6, 6],
+    [7, 7, 7],
   );
   assert.equal(r.phase, "play");
 });
+
+for (const [card, amount] of [
+  [10, 2],
+  [11, 4],
+]) {
+  test(
+    "stack +" +
+      amount +
+      " only with its own rank, then collect the full penalty",
+    () => {
+      const r = table();
+      r.stacking = true;
+      r.combo = true;
+      r.p[0].hand = [card, card + 12, 2];
+      r.p[1].hand = [card + 12, 21 - card, 5];
+      assert.throws(() => r.move([card, card + 12], false, 1));
+      r.move([card], false, 2, false, card === 11 ? 2 : undefined);
+      assert.equal(r.pending, amount);
+      assert.throws(() => r.move([21 - card], false, 3));
+      assert.throws(() => r.move([5], false, 4));
+      r.move([card + 12], false, 5, false, card === 11 ? 1 : undefined);
+      assert.equal(r.pending, 2 * amount);
+      r.move([], false, 6);
+      assert.equal(r.pending, 0);
+      assert.equal(r.p[2].hand.length, 7 + 2 * amount);
+      assert.equal(r.turn, 0);
+    },
+  );
+}
+test("timeout pays the pending penalty and advances once", () => {
+  const r = table();
+  r.stacking = true;
+  r.current.hand = [11, 1, 2];
+  r.move([11], false, 10, false, 2);
+  r.tick(r.end);
+  assert.equal(r.p[1].hand.length, 11);
+  assert.equal(r.turn, 2);
+  assert.equal(r.pending, 0);
+});
+
+test("multiple-card turns can still use single draws", () => {
+  const r = table();
+  r.combo = true;
+  r.drawUntil = false;
+  r.deck = [4, 12, 13, 14];
+  r.move([], false, 1);
+  assert.equal(r.p[0].hand.length, 8);
+  assert.equal(r.deck.length, 3);
+});
+test("every combination of room settings survives session restore", async () => {
+  const api = async (body: object) =>
+    (
+      await POST(
+        new Request("http://localhost/api", {
+          method: "POST",
+          body: JSON.stringify(body),
+        }),
+      )
+    ).json();
+  for (let mask = 0; mask < 8; mask++) {
+    const flags = {
+      combo: Boolean(mask & 1),
+      drawUntil: Boolean(mask & 2),
+      stacking: Boolean(mask & 4),
+    };
+    const { id, key } = await api({
+      action: "create",
+      name: "Host",
+      avatar: 0,
+      ...flags,
+    });
+    const { combo, drawUntil, stacking } = await api({
+      action: "poll",
+      id,
+      key,
+    });
+    assert.deepEqual({ combo, drawUntil, stacking }, flags);
+  }
+});
+
+for (const wild of [11, 144]) {
+  test(
+    "colorless card " +
+      wild +
+      " requires a valid color and shares it with all players",
+    () => {
+      const r = table();
+      r.current.hand = [wild, 3, 4];
+      for (const invalid of [undefined, -1, 4, 1.5]) {
+        const before = JSON.stringify(r);
+        assert.throws(() => r.move([wild], false, 1, false, invalid));
+        assert.equal(JSON.stringify(r), before);
+      }
+      r.move([wild], false, 1, false, 2);
+      for (const p of r.p) assert.equal(r.view(p).activeColor, 2);
+      assert.ok(r.fits(25));
+      assert.ok(!r.fits(1));
+      assert.ok(r.fits(144));
+      assert.ok(r.fits(11));
+      const restored = Object.assign(new Room(), JSON.parse(JSON.stringify(r)));
+      assert.equal(restored.view(restored.current).activeColor, 2);
+      restored.current.hand = [25, 3, 4];
+      restored.move([25], false, 2);
+      assert.ok(restored.fits(13));
+    },
+  );
+}

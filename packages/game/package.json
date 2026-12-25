@@ -2,5 +2,8 @@
   "name": "@barva/game",
   "private": true,
   "version": "1.0.0",
-  "exports": "./index.ts"
+  "exports": {
+    ".": "./index.ts",
+    "./cards": "./cards.ts"
+  }
 }

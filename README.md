@@ -1,46 +1,66 @@
-﻿# UNO Games
+﻿# UNO Friends
 
-Карткова вебгра для 2–8 учасників. Next.js, TypeScript, CSS. Оригінальна колода зі 132 карт. Пам’ятка доступна на кожному екрані.
+A multiplayer card game for 2–8 players. Invite friends by link, add bots to fill empty seats, and play in English or Ukrainian. This independent project uses an original 148-card deck and custom rules. It is not affiliated with Mattel.
 
-## Монорепозиторій
+## Play locally
 
-- `apps/web` — інтерфейс Next.js, API кімнат та інтеграційні тести.
-- `packages/game` — колода, правила, таймери та логіка ботів.
-- Команди npm запускай з кореня. Для Docker обери корінь репозиторію як контекст збірки. Локальна перевірка контейнера — `docker build -t barva .`, потім `docker run --rm -p 3000:3000 barva`.
-
-## Локальний запуск
-
-Використовуй Node.js 24. Виконай у каталозі проєкту
+Use Node.js 24 and npm from the repository root.
 
 ```sh
 npm ci
-npm test
-npm run build
-npm start
+npm run dev
 ```
 
-Відкрий http://localhost:3000. Створи кімнату й додай бота або відкрий запрошення в приватному вікні для другого гравця. Вкладки одного профілю використовують спільний localStorage. Для розробки використовуй npm run dev.
+Open [localhost:3000](http://localhost:3000), choose a nickname and avatar, and create a room. Add a bot for a solo game. To test two players on one device, open the invitation in a separate browser profile. Tabs in the same profile share the room token.
 
-## Розміщення
+## Room settings
 
-Один постійний процес Node.js на сервері з HTTPS. Команда збірки — npm ci && npm run build, запуск — npm start. Порт задає PORT. Створюй кімнату через адресу сервера, щоб запрошення містило потрібний домен. Статичний хостинг не підтримує API.
+Each player starts with seven cards, including on rematches. Choose **Classic** to disable all three options, **Advanced** to enable them, or **Custom** to set them independently.
 
-Локально кімнати зберігаються в пам’яті процесу. Рестарт або новий деплой скидає партії. При створенні кімнат видаляються сесії без запитів понад добу. Клієнт опитує сервер кожні 1,5 с у грі, 4 с у лобі й 8 с після перемоги. У прихованій вкладці опитування зупинено. Сервер обчислює пропущені ходи при наступному запиті. Вихід ведучого до старту призупиняє запуск до його повернення.
+- **Multiple cards** lets you play cards of the same rank together. The final card sets the color. Play colorless cards individually.
+- **Draw until a match** keeps drawing until the first playable card or an empty reserve. Otherwise, draw one to pass.
+- **Penalty stacking** is an optional house rule for any combination. Respond to a +2 with another +2 or to a +4 with another +4. Play one penalty card at a time. Drawing or timing out collects the accumulated penalty and passes the turn. With stacking disabled, the next player immediately draws and skips a turn.
 
-Для відкритого сервісу варто додати ліміти запитів, збереження стану у зовнішньому сховищі з атомарними оновленнями та передачу ролі ведучого. Не публікуй значення ключа з localStorage.
+A +2 has a fixed color. Both +4 and the color-change card let you choose the next color before confirming your move. Only +4 adds a penalty. Select **UNO!** before confirming a play that leaves one card. The full rules are available in the game.
 
-## Netlify Free
+## Architecture
 
-Вибери репозиторій UNO. Base directory залиш порожнім, Package directory — apps/web. Кореневий netlify.toml задає Node 24, npm run build та apps/web/.next. У змінних середовища для Functions задай BARVA_STORE=blobs. Додатковий токен для Netlify Blobs у функціях Netlify не потрібен.
+| Path                           | Responsibility                                                  |
+| ------------------------------ | --------------------------------------------------------------- |
+| [apps/web](apps/web)           | Next.js interface, room API and integration tests               |
+| [packages/game](packages/game) | Turn validation, dealing, recycling, timeouts and bot decisions |
+| [tests](tests)                 | Browser checks with two isolated sessions                       |
 
-Хмарний режим використовує сховище barva-rooms зі строгою узгодженістю, перевіркою ETag і повторними спробами при одночасних ходах. Зчитування без зміни гри не записує дані. На хостингу старі кімнати автоматично не видаляються. Після розгортання перевір одночасний вхід з двох браузерів і відновлення після оновлення. Стеж за кредитами у Usage & billing. За 8 відкритих вкладок активна гра генерує близько 19 200 запитів за годину.
+The server validates turns and returns only the requesting player's hand. Keep the room token private. Reloading restores a seat on the same browser and origin. The server advances expired turns on the next request. Visible clients poll every 1.5 seconds during play, every 4 seconds in the lobby and every 8 seconds after a win.
 
-## Оформлення
+The [Tailwind theme](apps/web/app/theme.css) defines shared colors. The browser remembers manual theme and language selections. Keep interface translations in [i18n.ts](apps/web/app/i18n.ts) and dynamic game messages in [messages.ts](apps/web/app/messages.ts).
 
-Палітра Tailwind CSS 4 та перевизначення для світлої теми — apps/web/app/theme.css. Векторні аватари — avatar.tsx. Ручний вибір теми зберігається під ключем barva-theme.
+## Deployment
 
-## Перевірки перед комітом
+For a production build, run `npm run build` followed by `npm start`. For Docker, run `docker build -t uno-friends .` and `docker run --rm -p 3000:3000 uno-friends`. A single Node.js process stores rooms in memory. Restarting it clears those rooms.
 
-Виконай npm run format, npm test і npm run build. Для перевірки у Chrome запусти локальний сервер командою npm start, у другому терміналі виконай npm run test:browser. За потреби задай GAME_URL і BROWSER_CHANNEL. Тест створює кімнату та два незалежні сеанси.
+### Search and sharing
 
-Для перевірки форматування перед кожним комітом активуй локальний хук командою git config core.hooksPath .githooks. Він перевіряє файли без автоматичного додавання змін до індексу.
+Set `SITE_URL` to the public HTTPS origin before building. The site falls back to the Netlify `URL` variable. The canonical URL and sitemap use that origin. Invitation pages request no indexing. The server renders game metadata and a social preview image.
+
+### Netlify
+
+1. Import the repository with the root as the base directory and `apps/web` as the package directory. [netlify.toml](netlify.toml) defines the build command and publish directory.
+2. Set `BARVA_STORE=blobs` for Functions. The API uses [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/) with strong consistency and conditional writes. No personal token belongs in the client.
+3. Verify joining, simultaneous moves and reloading on the deployed site before sharing invitations. The cloud configuration has not yet been verified on a live deployment.
+
+Monitor [plan usage](https://www.netlify.com/pricing/). Eight visible players generate roughly 19,200 polling requests per hour of active play, in addition to moves, assets, bandwidth and compute. Cloud rooms currently have no automatic cleanup. Add retention and request limits before a wider rollout.
+
+## Contributing
+
+Use English for documentation, code comments, commit messages, issues and pull requests. Keep player-facing text available in both supported languages. Follow [Conventional Commits](https://www.conventionalcommits.org/) for new changes, for example `fix(game): preserve the top discard when recycling cards`.
+
+```sh
+git config core.hooksPath .githooks
+npm run format
+npm run format:check
+npm test
+npm run build
+```
+
+The pre-commit hook checks formatting without staging files. Run `npm run test:browser` in a second terminal with Chrome installed and the server running. Override `GAME_URL` or `BROWSER_CHANNEL` when needed. Include reproduction steps and test results in pull requests.

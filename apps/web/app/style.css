@@ -62,7 +62,7 @@ button {
   cursor: pointer;
   font-weight: 650;
 }
-button:hover:enabled {
+button:where(:not([data-color])):hover:enabled {
   background-color: var(--color-hover);
   transform: translateY(-2px);
 }
@@ -140,6 +140,39 @@ main {
 }
 .c3 {
   background: var(--color-mint);
+}
+.card.wild {
+  background: conic-gradient(
+    from -45deg,
+    var(--color-gold),
+    var(--color-mint),
+    var(--color-sky),
+    var(--color-coral),
+    var(--color-gold)
+  );
+}
+.color-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px auto 12px;
+  font-size: 14px;
+}
+.color-picker button {
+  color: var(--color-print);
+  width: 42px;
+  height: 42px;
+  font-size: 20px;
+  padding: 0;
+  border-radius: 50%;
+}
+.color-picker button:hover:enabled {
+  filter: brightness(1.1);
+}
+.color-picker button[aria-pressed="true"] {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
 }
 .fan .card {
   position: absolute;
@@ -272,6 +305,13 @@ article {
 .back small {
   font-size: 15px;
 }
+.back .penalty {
+  font-size: 0.65em;
+  white-space: nowrap;
+}
+.table .back {
+  padding-inline: 2px;
+}
 .table {
   gap: 36px;
 }
@@ -394,6 +434,60 @@ dialog::backdrop {
 }
 .faces button {
   min-width: 0;
+}
+.rule-settings {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.rule-settings label {
+  margin: 0;
+}
+.rule-settings select {
+  font: inherit;
+  background: var(--color-field);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  min-width: 0;
+  padding: 0 8px;
+  height: 42px;
+  cursor: pointer;
+  outline-color: var(--color-focus);
+}
+.rule-settings #preset {
+  border-color: var(--color-active);
+  font-weight: 700;
+}
+.rule-setting {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr minmax(160px, 60%);
+  gap: 4px;
+}
+.room-settings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.room-settings span {
+  background: var(--color-wash);
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+@media (max-width: 360px) {
+  .rule-setting label {
+    font-size: 13px;
+  }
+  .room-settings {
+    font-size: 11px;
+  }
+  .room-settings span {
+    padding: 2px 3px;
+  }
 }
 .faces svg {
   width: min(7vw, 30px);

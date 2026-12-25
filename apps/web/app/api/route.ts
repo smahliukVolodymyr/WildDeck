@@ -4,8 +4,20 @@ const g = globalThis as typeof globalThis & { rooms?: Map<string, Room> };
 const rooms = (g.rooms ??= new Map<string, Room>());
 export async function POST(req: Request) {
   try {
-    const { action, key, id, name, avatar, rev, ids, call, combo } =
-      await req.json();
+    const {
+      action,
+      key,
+      id,
+      name,
+      avatar,
+      rev,
+      ids,
+      call,
+      combo,
+      drawUntil,
+      stacking,
+      chosenColor,
+    } = await req.json();
     const now = Date.now();
     const cloud =
       process.env.NETLIFY === "true" ||
@@ -23,6 +35,8 @@ export async function POST(req: Request) {
         r = new Room(),
         p = player(name, avatar);
       r.combo = !!combo;
+      r.drawUntil = drawUntil === undefined ? r.combo : drawUntil === true;
+      r.stacking = stacking === true;
       r.add(p);
       if (store) {
         const result = await store.setJSON(code, r, { onlyIfNew: true });
@@ -35,7 +49,12 @@ export async function POST(req: Request) {
     for (let attempt = 0; attempt < 5; attempt++) {
       const snapshot = await store?.getWithMetadata(id, { type: "json" });
       const r: Room | undefined = store
-        ? snapshot && Object.assign(new Room(), snapshot.data)
+        ? snapshot &&
+          Object.assign(
+            new Room(),
+            { drawUntil: snapshot.data.combo },
+            snapshot.data,
+          )
         : rooms.get(id);
       if (!r) throw new GameError("Кімната недоступна");
       const before = JSON.stringify(r);
@@ -66,7 +85,7 @@ export async function POST(req: Request) {
         p === r.current &&
         rev === r.rev
       )
-        r.move(ids, call === true, now);
+        r.move(ids, call === true, now, false, chosenColor);
       if (store && snapshot && before !== JSON.stringify(r)) {
         r.seen = now;
         const result = await store.setJSON(id, r, {

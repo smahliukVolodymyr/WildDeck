@@ -1,5 +1,5 @@
 {
-  "name": "uno-games",
+  "name": "uno-friends",
   "private": true,
   "workspaces": [
     "apps/*",

@@ -1,4 +1,4 @@
-import { chromium } from "playwright-core";
+﻿import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 
 const browser = await chromium.launch({
@@ -26,6 +26,11 @@ try {
   await page.locator("dialog[open]").waitFor();
   await page.keyboard.press("Escape");
   await page.getByText("UA", { exact: true }).click();
+  await page.selectOption("#preset", "advanced");
+  for (const id of ["combo", "drawUntil", "stacking"])
+    assert.equal(await page.locator("#" + id).inputValue(), "on");
+  await page.selectOption("#drawUntil", "off");
+  assert.equal(await page.locator("#preset").inputValue(), "custom");
   await page.fill("input", "Demo");
   await page.click(".primary");
   const guest = await browser.newPage({ locale: "uk-UA" });
@@ -39,7 +44,7 @@ try {
   }
   await page.click(".primary");
   await guest.locator(".hand").waitFor();
-  assert.equal(await guest.locator(".hand button").count(), 6);
+  assert.equal(await guest.locator(".hand button").count(), 7);
   await page.reload();
   await page.locator(".hand").waitFor();
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
@@ -50,7 +55,7 @@ try {
   }
   await page.click(".back");
   await guest.locator(".back:enabled").waitFor();
-  assert.equal(await page.locator(".hand button").count(), 7);
+  assert.equal(await page.locator(".hand button").count(), 8);
   console.log(
     "Browser passed: invite, eight seats, reload, theme, viewport sizes and turn sync",
   );

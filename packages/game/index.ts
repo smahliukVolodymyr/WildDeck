@@ -1,4 +1,4 @@
-﻿import { randomUUID, randomInt } from "node:crypto";
+import { randomUUID, randomInt } from "node:crypto";
 export const faces = ["🦊", "🐼", "🐸", "🐳", "🐯", "🐨", "🐙", "🐥"];
 type Player = {
   key: string;
@@ -7,8 +7,15 @@ type Player = {
   bot: boolean;
   hand: number[];
 };
-export const rank = (c: number) => c % 11;
-export const color = (c: number) => Math.floor(c / 11) % 4;
+const initialHandSize = 7;
+import { baseCards, colors, rank, color, wild } from "./cards";
+export { rank, color } from "./cards";
+function preferredColor(hand: number[]) {
+  const counts = Array<number>(colors).fill(0);
+  for (const card of hand) if (!wild(card)) counts[color(card)]++;
+  return counts.indexOf(Math.max(...counts));
+}
+const penalty = (r: number) => (r === 10 ? 2 : r === 11 ? 4 : 0);
 export function player(name: string, avatar: number, bot = false): Player {
   if (
     typeof name !== "string" ||
@@ -42,10 +49,19 @@ export class Room {
   end = 0;
   rev = 0;
   combo = false;
+  drawUntil = false;
+  stacking = false;
+  pending = 0;
+  private wildColor = 0;
   note = "";
   seen = Date.now();
   get top() {
     return this.pile[this.pile.length - 1];
+  }
+  get activeColor() {
+    return !this.pile.length || wild(this.top)
+      ? this.wildColor
+      : color(this.top);
   }
   get current() {
     return this.p[this.turn];
@@ -54,7 +70,13 @@ export class Room {
     return (this.turn + this.dir + this.p.length) % this.p.length;
   }
   fits(c: number) {
-    return color(c) === color(this.top) || rank(c) === rank(this.top);
+    if (this.pending > 0) return rank(c) === rank(this.top);
+    return (
+      wild(c) || color(c) === this.activeColor || rank(c) === rank(this.top)
+    );
+  }
+  canCombine(c: number) {
+    return this.combo && !wild(c) && !(this.stacking && penalty(rank(c)));
   }
   add(p: Player) {
     if (this.phase != "lobby" || this.p.length >= 8)
@@ -70,9 +92,14 @@ export class Room {
   start(t: number) {
     if (this.p.length < 2 || this.phase === "play")
       throw new GameError("Потрібно хоча б двоє");
-    this.deck = shuffle(Array.from({ length: 132 }, (_, i) => i));
-    this.pile = [this.deck.pop()!];
-    this.p.forEach((x) => (x.hand = this.deck.splice(-6)));
+    const deck = Array.from({ length: baseCards + 4 }, (_, i) => i);
+    // Pick a numbered opener before shuffling the remaining cards.
+    const openers = deck.filter((c) => rank(c) < 7);
+    this.pile = deck.splice(openers[randomInt(openers.length)], 1);
+    this.deck = shuffle(deck);
+    this.pending = 0;
+    this.wildColor = 0;
+    this.p.forEach((x) => (x.hand = this.deck.splice(-initialHandSize)));
     this.turn = 0;
     this.dir = 1;
     this.phase = "play";
@@ -86,15 +113,36 @@ export class Room {
     p.hand.push(this.deck.pop()!);
     return true;
   }
-  move(ids: number[], call: boolean, t: number, timeout = false) {
+  private drawPenalty(p: Player, amount: number) {
+    let drawn = 0;
+    while (drawn < amount && this.draw(p)) drawn++;
+    return drawn;
+  }
+  move(
+    ids: number[],
+    call: boolean,
+    t: number,
+    timeout = false,
+    chosenColor?: number,
+  ) {
     const p = this.current;
     if (!Array.isArray(ids)) throw new GameError("Помилка ходу");
     if (!ids.length) {
       let n = 0;
-      while (this.draw(p)) {
-        n++;
-        if (timeout || !this.combo || this.fits(p.hand[p.hand.length - 1]))
-          break;
+      if (this.pending > 0) {
+        // Paying a stack ends the turn, even on timeout or when drawing until a match.
+        n = this.drawPenalty(p, this.pending);
+        this.pending = 0;
+      } else {
+        while (this.draw(p)) {
+          n++;
+          if (
+            timeout ||
+            !(this.drawUntil ?? this.combo) ||
+            this.fits(p.hand[p.hand.length - 1])
+          )
+            break;
+        }
       }
       this.note =
         p.name +
@@ -103,12 +151,22 @@ export class Room {
     } else {
       const r = rank(ids[0]);
       if (
-        (!this.combo && ids.length > 1) ||
+        (ids.length > 1 && !this.canCombine(ids[0])) ||
         new Set(ids).size !== ids.length ||
         !this.fits(ids[0]) ||
         ids.some((c) => !p.hand.includes(c) || rank(c) !== r)
       )
         throw new GameError("Перевір вибрані карти");
+      if (wild(ids[0])) {
+        if (
+          chosenColor === undefined ||
+          !Number.isInteger(chosenColor) ||
+          chosenColor < 0 ||
+          chosenColor >= colors
+        )
+          throw new GameError("Обери колір");
+        this.wildColor = chosenColor;
+      }
       p.hand = p.hand.filter((c) => !ids.includes(c));
       this.pile.push(...ids);
       this.note =
@@ -126,15 +184,18 @@ export class Room {
           "Пропуск",
           "Обмін",
           "Добір +2",
+          "Добір +4",
+          "Зміна кольору",
         ][r] +
         (ids.length > 1 ? " ×" + ids.length : "");
       if (!p.hand.length) {
+        this.pending = 0;
         this.phase = "win";
         this.rev++;
         return;
       }
       if (p.hand.length === 1) {
-        if (call) this.note += " • Остання!";
+        if (call) this.note += " • УНО!";
         else {
           this.draw(p);
           this.draw(p);
@@ -150,12 +211,12 @@ export class Room {
           x.hand.push(pass[(i - this.dir + this.p.length) % this.p.length]),
         );
       }
-      if (r === 8 || r === 10) {
+      const amount = penalty(r);
+      if (amount && this.stacking) {
+        this.pending += amount;
+      } else if (r === 8 || amount) {
         this.turn = this.next();
-        if (r === 10) {
-          this.draw(this.current);
-          this.draw(this.current);
-        }
+        if (amount) this.drawPenalty(this.current, amount);
       }
     }
     this.turn = this.next();
@@ -170,17 +231,27 @@ export class Room {
           ? []
           : [
               c,
-              ...(this.combo
+              ...(this.canCombine(c)
                 ? p.hand.filter((x) => x !== c && rank(x) === rank(c))
                 : []),
             ];
-      this.move(ids, true, this.end, !p.bot);
+      this.move(
+        ids,
+        true,
+        this.end,
+        !p.bot,
+        ids.length && wild(ids[0]) ? preferredColor(p.hand) : undefined,
+      );
     }
   }
   view(me: Player) {
     return {
       phase: this.phase,
       combo: this.combo,
+      drawUntil: this.drawUntil ?? this.combo,
+      stacking: this.stacking,
+      pending: this.pending,
+      activeColor: this.activeColor,
       top: this.top,
       turn: this.turn,
       dir: this.dir,

@@ -1,0 +1,196 @@
+import { randomUUID, randomInt } from "node:crypto";
+export const faces = ["🦊", "🐼", "🐸", "🐳", "🐯", "🐨", "🐙", "🐥"];
+type Player = {
+  key: string;
+  name: string;
+  avatar: number;
+  bot: boolean;
+  hand: number[];
+};
+export const rank = (c: number) => c % 11;
+export const color = (c: number) => Math.floor(c / 11) % 4;
+export function player(name: string, avatar: number, bot = false): Player {
+  if (
+    typeof name !== "string" ||
+    !name.trim() ||
+    !Number.isInteger(avatar) ||
+    !faces[avatar]
+  )
+    throw Error("Перевір нік та аватар");
+  return {
+    name: name.trim().slice(0, 18),
+    avatar,
+    bot,
+    key: randomUUID(),
+    hand: [],
+  };
+}
+function shuffle(a: number[]) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+export class Room {
+  p: Player[] = [];
+  phase = "lobby";
+  deck: number[] = [];
+  pile: number[] = [];
+  turn = 0;
+  dir = 1;
+  end = 0;
+  rev = 0;
+  combo = false;
+  note = "";
+  seen = Date.now();
+  get top() {
+    return this.pile[this.pile.length - 1];
+  }
+  get current() {
+    return this.p[this.turn];
+  }
+  next() {
+    return (this.turn + this.dir + this.p.length) % this.p.length;
+  }
+  fits(c: number) {
+    return color(c) === color(this.top) || rank(c) === rank(this.top);
+  }
+  add(p: Player) {
+    if (this.phase != "lobby" || this.p.length >= 8)
+      throw Error("Кімната заповнена або гра вже триває");
+    if (this.p.some((x) => x.name === p.name)) throw Error("Цей нік зайнято");
+    this.p.push(p);
+  }
+  timer(t: number) {
+    this.rev++;
+    this.end = t + (this.current.bot ? 1350 : 30000);
+  }
+  start(t: number) {
+    if (this.p.length < 2 || this.phase === "play")
+      throw Error("Потрібно хоча б двоє");
+    this.deck = shuffle(Array.from({ length: 132 }, (_, i) => i));
+    this.pile = [this.deck.pop()!];
+    this.p.forEach((x) => (x.hand = this.deck.splice(-6)));
+    this.turn = 0;
+    this.dir = 1;
+    this.phase = "play";
+    this.note = "Гру розпочато";
+    this.timer(t);
+  }
+  draw(p: Player) {
+    if (!this.deck.length && this.pile.length > 1)
+      this.deck = shuffle(this.pile.splice(0, this.pile.length - 1));
+    if (!this.deck.length) return false;
+    p.hand.push(this.deck.pop()!);
+    return true;
+  }
+  move(ids: number[], call: boolean, t: number, timeout = false) {
+    const p = this.current;
+    if (!Array.isArray(ids)) throw Error("Помилка ходу");
+    if (!ids.length) {
+      let n = 0;
+      while (this.draw(p)) {
+        n++;
+        if (timeout || !this.combo || this.fits(p.hand[p.hand.length - 1]))
+          break;
+      }
+      this.note = p.name + (timeout ? " • час вийшов" : "") + " • добір " + n;
+    } else {
+      const r = rank(ids[0]);
+      if (
+        (!this.combo && ids.length > 1) ||
+        new Set(ids).size !== ids.length ||
+        !this.fits(ids[0]) ||
+        ids.some((c) => !p.hand.includes(c) || rank(c) !== r)
+      )
+        throw Error("Перевір вибрані карти");
+      p.hand = p.hand.filter((c) => !ids.includes(c));
+      this.pile.push(...ids);
+      this.note =
+        p.name +
+        " • " +
+        [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "Розворот",
+          "Пропуск",
+          "Обмін",
+          "Добір +2",
+        ][r] +
+        (ids.length > 1 ? " ×" + ids.length : "");
+      if (!p.hand.length) {
+        this.phase = "win";
+        this.rev++;
+        return;
+      }
+      if (p.hand.length === 1) {
+        if (call) this.note += " • Остання!";
+        else {
+          this.draw(p);
+          this.draw(p);
+          this.note += " • штраф +2";
+        }
+      }
+      if (r === 7) this.dir *= -1;
+      if (r === 9) {
+        const pass = this.p.map(
+          (x) => x.hand.splice(randomInt(x.hand.length), 1)[0],
+        );
+        this.p.forEach((x, i) =>
+          x.hand.push(pass[(i - this.dir + this.p.length) % this.p.length]),
+        );
+      }
+      if (r === 8 || r === 10) {
+        this.turn = this.next();
+        if (r === 10) {
+          this.draw(this.current);
+          this.draw(this.current);
+        }
+      }
+    }
+    this.turn = this.next();
+    this.timer(t);
+  }
+  tick(now: number) {
+    for (let i = 0; i < 300 && this.phase === "play" && now >= this.end; i++) {
+      const p = this.current,
+        c = p.hand.find((x) => this.fits(x));
+      const ids =
+        !p.bot || c === undefined
+          ? []
+          : [
+              c,
+              ...(this.combo
+                ? p.hand.filter((x) => x !== c && rank(x) === rank(c))
+                : []),
+            ];
+      this.move(ids, true, this.end, !p.bot);
+    }
+  }
+  view(me: Player) {
+    return {
+      phase: this.phase,
+      combo: this.combo,
+      top: this.top,
+      turn: this.turn,
+      dir: this.dir,
+      note: this.note,
+      rev: this.rev,
+      left: Math.max(0, Math.ceil((this.end - Date.now()) / 1000)),
+      me: this.p.indexOf(me),
+      hand: me.hand,
+      players: this.p.map(({ name, avatar, bot, hand }) => ({
+        name,
+        avatar,
+        bot,
+        count: hand.length,
+      })),
+    };
+  }
+}

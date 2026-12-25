@@ -56,13 +56,13 @@ test("all eight seats play once per lap in either direction", () => {
   const room = deal(hands);
   const order = [room.turn];
   for (let t = 1; t <= 8; t++) {
-    room.move([], false, t);
+    room.move([], false, t, true);
     order.push(room.turn);
   }
   room.move([7], true, 9);
   order.push(room.turn);
   for (let t = 10; t <= 16; t++) {
-    room.move([], false, t);
+    room.move([], false, t, true);
     order.push(room.turn);
   }
   assert.deepEqual(order, [0, 1, 2, 3, 4, 5, 6, 7, 0, 7, 6, 5, 4, 3, 2, 1, 0]);
@@ -95,6 +95,8 @@ test("after reverse, draw-until ends at a match and a timeout still draws only o
   room.move([7], true, 1);
   room.move([], false, 2);
   assert.deepEqual(room.p[3].hand, [6, 8, 12, 13, 48]);
+  assert.equal(room.turn, 3);
+  room.move([], false, 3);
   assert.equal(room.turn, 2);
   room.tick(room.end);
   assert.deepEqual(room.p[2].hand, [4, 5, 15]);

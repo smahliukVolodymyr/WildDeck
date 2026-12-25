@@ -80,6 +80,11 @@ try {
     assert.equal(await page.locator(".people div").count(), 8);
   }
   await page.click(".back");
+  await page.locator(".hand button").nth(7).waitFor();
+  if (await page.locator(".back").isEnabled()) {
+    assert.equal(await page.locator(".hand button:enabled").count(), 1);
+    await page.click(".back");
+  }
   await guest.locator(".back:enabled").waitFor();
   assert.equal(await page.locator(".hand button").count(), 8);
   const practice = await browser.newPage({

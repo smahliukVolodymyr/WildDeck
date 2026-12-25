@@ -27,13 +27,15 @@ try {
     for (let i = 0; i < 240 && state.callSeat == null; i++) {
       const token = keys[state.turn];
       const view = await api({ id, key: token, action: "poll" });
-      const card = view.hand.find(
-        (c) =>
-          c >= 144 ||
-          c % 12 === 11 ||
-          (c % 12 === view.top % 12 && view.top < 144) ||
-          Math.floor(c / 12) % 4 === view.activeColor,
-      );
+      const card =
+        view.drawnCard ??
+        view.hand.find(
+          (c) =>
+            c >= 144 ||
+            c % 12 === 11 ||
+            (c % 12 === view.top % 12 && view.top < 144) ||
+            Math.floor(c / 12) % 4 === view.activeColor,
+        );
       state = await api({
         action: "move",
         id,

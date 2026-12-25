@@ -34,7 +34,7 @@
 .turn-wheel-progress {
   stroke: var(--wheel-accent);
   stroke-width: 3;
-  transition: stroke-dashoffset 1.4s linear;
+  transition: stroke-dashoffset 1s linear;
 }
 .turn-wheel-arrows {
   stroke: var(--color-hint);

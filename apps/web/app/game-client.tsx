@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   BookOpen,
+  LoaderCircle,
   House,
   Copy,
   Plus,
@@ -17,6 +18,7 @@ import {
 } from "./components/rule-settings";
 import { PlayerRoster } from "./components/player-roster";
 import { TurnWheel } from "./components/turn-wheel";
+import { useTurnClock } from "./components/use-turn-clock";
 import { useCardMotion } from "./components/use-card-motion";
 import { useHandLayout } from "./components/use-hand-layout";
 import { RulesModal } from "./components/rules-modal";
@@ -68,8 +70,16 @@ export default function Home() {
     time: number;
     group: number[];
   } | null>(null);
+  const left = useTurnClock(s);
   const motion = useCardMotion(s);
   const handRef = useHandLayout(s?.phase === "play" ? s.hand.length : 0);
+  useEffect(() => {
+    if (s?.drawnCard != null) {
+      handRef.current
+        ?.querySelector('[data-card="' + s.drawnCard + '"]')
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [s?.drawnCard, handRef]);
   async function send(
     action: string,
     code = id,
@@ -113,7 +123,7 @@ export default function Home() {
       if (last.current !== data.rev) {
         motion.capture();
         lastTap.current = null;
-        pick([]);
+        pick(data.drawnCard != null ? [data.drawnCard] : []);
         say(data.me === data.turn && !!data.calledBeforeColor);
         last.current = data.rev;
       }
@@ -327,7 +337,7 @@ export default function Home() {
                 </span>
                 <span>
                   {" "}
-                  · {s.left} {t.seconds}
+                  · {left} {t.seconds}
                 </span>
               </h2>
               <div className="table">
@@ -339,19 +349,39 @@ export default function Home() {
                     send("moveEmpty");
                   }}
                 >
-                  {s.pending ? (
+                  {motion.dealing ? (
+                    <span
+                      className="deal-progress"
+                      role="status"
+                      aria-label={t.dealing(
+                        playerName(s.players[motion.dealing.seat]),
+                        motion.dealing.count,
+                      )}
+                    >
+                      <span>{playerName(s.players[motion.dealing.seat])}</span>
+                      <strong>
+                        <LoaderCircle aria-hidden="true" size={16} />
+                        {motion.dealing.count}
+                      </strong>
+                    </span>
+                  ) : s.pending ? (
                     <span className="penalty">+{s.pending}</span>
                   ) : (
                     "✦"
                   )}
-                  <small>{t.draw}</small>
+                  <small>{s.drawnCard != null ? t.pass : t.draw}</small>
                 </button>
-                <TurnWheel state={s} english={english} />
+                <TurnWheel state={{ ...s, left }} english={english} />
                 <Card
                   c={s.top}
                   activeColor={s.choosingColor ? undefined : s.activeColor}
                   key={s.top}
                 />
+              </div>
+              <div hidden className="played-cards">
+                {s.lastPlay?.cards.slice(0, -1).map((c) => (
+                  <Card c={c} key={c} />
+                ))}
               </div>
               <p role="status">
                 {s.choosingColor ? (
@@ -368,6 +398,8 @@ export default function Home() {
                   ) : (
                     t.missedCall(playerName(s.players[openSeat]))
                   )
+                ) : s.drawnCard != null ? (
+                  t.drawn
                 ) : s.pending > 0 && mine ? (
                   t.pending(
                     s.stacking === "escalating" && rank(s.top) === 10
@@ -389,13 +421,15 @@ export default function Home() {
                 {s.hand.map((c) => {
                   const selected = ids.includes(c),
                     ok =
-                      ids.length && s.combo
-                        ? rank(ids[0]) === rank(c)
-                        : s.pending > 0
-                          ? canStack(c, s.top, s.stacking)
-                          : wild(c) ||
-                            rank(c) === rank(s.top) ||
-                            color(c) === s.activeColor;
+                      s.drawnCard != null
+                        ? c === s.drawnCard
+                        : ids.length && s.combo
+                          ? rank(ids[0]) === rank(c)
+                          : s.pending > 0
+                            ? canStack(c, s.top, s.stacking)
+                            : wild(c) ||
+                              rank(c) === rank(s.top) ||
+                              color(c) === s.activeColor;
                   const group = selected
                     ? ids
                     : ids.length && s.combo

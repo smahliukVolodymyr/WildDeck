@@ -56,17 +56,21 @@ for (let game = 1; game <= 5; game++) {
     }
     const p = seats[state.turn],
       r = rank(p.top);
-    const c = p.hand.find((c) =>
-      p.pending
-        ? rank(c) === r || (r === 10 && rank(c) === 11)
-        : rank(c) >= 11 ||
-          rank(c) === r ||
-          Math.floor(c / 12) % 4 === p.activeColor,
-    );
+    const c =
+      p.drawnCard ??
+      p.hand.find((c) =>
+        p.pending
+          ? rank(c) === r || (r === 10 && rank(c) === 11)
+          : rank(c) >= 11 ||
+            rank(c) === r ||
+            Math.floor(c / 12) % 4 === p.activeColor,
+      );
     const ids =
       c === undefined
         ? []
-        : [c, ...p.hand.filter((x) => x !== c && rank(x) === rank(c))];
+        : p.drawnCard != null
+          ? [c]
+          : [c, ...p.hand.filter((x) => x !== c && rank(x) === rank(c))];
     state = await api({
       action: "move",
       id,

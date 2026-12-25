@@ -42,6 +42,9 @@
   turn: (name: string) => "Ходить " + name,
   seconds: "с",
   draw: "Взяти",
+  dealing: (name: string, n: number) => name + " добирає карт: " + n,
+  pass: "Пас",
+  drawn: "Зіграй щойно взяту карту або натисни «Пас».",
   last: "Фініш!",
   escalating: "Зі збільшенням",
   eitherPenalty: "+2 або +4",
@@ -87,7 +90,7 @@
     ],
     [
       "Добір і час",
-      "Натисни «Взяти», щоб добрати й передати хід. Через 30 секунд гра автоматично добере одну карту або весь накопичений штраф.",
+      "Натисни «Взяти». Якщо карта підходить, можеш одразу зіграти лише її або натиснути «Пас». Інакше хід переходить далі. Після штрафу або 30 секунд бездіяльності хід завершується. Повторного добору немає.",
     ],
   ],
   effects: [
@@ -110,7 +113,7 @@
     ],
     [
       "До збігу",
-      "Добирай до першої придатної карти або вичерпання запасу. Потім хід переходить далі.",
+      "Добирай до першої придатної карти або вичерпання запасу. Карту, що підійшла, можна зіграти одразу.",
     ],
     [
       "Накопичення штрафів",
@@ -163,6 +166,9 @@ const en: typeof uk = {
   turn: (name) => name + "’s turn",
   seconds: "s",
   draw: "Draw",
+  dealing: (name: string, n: number) => name + " draws " + n,
+  pass: "Pass",
+  drawn: "Play the card you just drew or tap Pass.",
   last: "Last!",
   escalating: "Escalating",
   eitherPenalty: "+2 or +4",
@@ -200,7 +206,7 @@ const en: typeof uk = {
     ],
     [
       "Draw and pass",
-      "Tap Draw to take cards and pass. After 30 seconds, draw one automatically or take the entire pending penalty.",
+      "Tap Draw. If the card fits, play just that card or tap Pass. Otherwise your turn ends. A penalty or 30 seconds of inactivity ends your turn. You never draw twice.",
     ],
   ],
   effects: [
@@ -223,7 +229,7 @@ const en: typeof uk = {
     ],
     [
       "Until a match",
-      "Draw until a card fits or the reserve runs out. Then pass.",
+      "Draw until a card fits or the reserve runs out. You may play the matching card immediately.",
     ],
     [
       "Stacking",

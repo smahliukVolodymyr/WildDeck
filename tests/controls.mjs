@@ -40,7 +40,8 @@ try {
       const body = route.request().postDataJSON();
       if (body.action === "move") {
         moves.push(body.ids);
-        if (body.ids[0] === 11) {
+        if ([11, 144].includes(body.ids[0])) {
+          state.drawnCard = null;
           state.choosingColor = true;
           state.colorCount = body.ids.length;
           state.top = body.ids.at(-1);
@@ -153,6 +154,111 @@ try {
     assert.equal(
       await page.locator(".turn-title [title],.turn-wheel[title]").count(),
       0,
+    );
+
+    Object.assign(state, {
+      hand: [1, 2, 144],
+      drawnCard: 144,
+      choosingColor: false,
+      rev: state.rev + 1,
+    });
+    await page.reload();
+    await page.locator(".back").waitFor();
+    assert.equal(await page.locator(".hand button:enabled").count(), 1);
+    assert.equal(
+      await page.locator("[data-card='144']").getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.match(await page.locator(".back small").innerText(), /Пас|Pass/i);
+    await tap(page.locator(".actions .primary"));
+    await picker.waitFor();
+    assert.deepEqual(moves.at(-1), [144]);
+
+    Object.assign(state, {
+      hand: [1, 2, 11],
+      drawnCard: 11,
+      choosingColor: false,
+      rev: state.rev + 1,
+      deadline: 31000,
+      serverNow: 1000,
+      left: 30,
+    });
+    await page.reload();
+    const clock = page.locator(".turn-title span").last();
+    for (const second of [30, 29, 28, 27]) {
+      await page.waitForFunction(
+        (n) =>
+          document
+            .querySelector(".turn-title span:last-child")
+            ?.textContent.includes(String(n)),
+        second,
+      );
+      assert.ok((await clock.textContent()).includes(String(second)));
+    }
+    await tap(page.locator(".actions .primary"));
+    await picker.waitFor();
+    assert.deepEqual(moves.at(-1), [11]);
+    await tap(page.locator("[data-color='3']"));
+    await picker.waitFor({ state: "detached" });
+    assert.equal(colors.at(-1), 3);
+
+    Object.assign(state, {
+      turn: 1,
+      top: 1,
+      rev: state.rev + 1,
+      deadline: 6000,
+      serverNow: 1000,
+      hand: [1, 2],
+    });
+    state.players[1].bot = true;
+    await page.reload();
+    await page.locator(".hand").waitFor();
+    Object.assign(state, {
+      turn: 0,
+      top: 28,
+      lastPlay: { seat: 1, cards: [4, 16, 28] },
+      rev: state.rev + 1,
+    });
+    await page.waitForFunction(
+      () => document.querySelectorAll(".drag-card").length >= 4,
+    );
+    assert.deepEqual(
+      await page
+        .locator(".drag-card b")
+        .allTextContents()
+        .then((labels) => labels.slice(-3)),
+      ["5", "5", "5"],
+    );
+
+    state.players[1].count += 5;
+    state.rev++;
+    await page.locator(".deal-progress").waitFor();
+    assert.match(
+      await page.locator(".deal-progress").getAttribute("aria-label"),
+      /Guest.*5/,
+    );
+    assert.equal(await page.locator(".hand button").count(), 2);
+    state.players[0].count += 6;
+    state.hand.push(13, 14, 15, 16, 17, 144);
+    state.drawnCard = 144;
+    state.rev++;
+    await page.waitForFunction(
+      () => document.querySelectorAll(".hand button").length === 8,
+    );
+    for (let i = 3; i <= 8; i++) {
+      await page.waitForFunction(
+        (n) =>
+          [...document.querySelectorAll(".hand button")].filter(
+            (b) => b.offsetWidth > 0,
+          ).length === n,
+        i,
+      );
+    }
+    await page.locator(".deal-progress").waitFor({ state: "detached" });
+    assert.ok(
+      await page
+        .locator(".hand")
+        .evaluate((el) => el.scrollLeft + el.clientWidth >= el.scrollWidth - 2),
     );
     for (const me of [0, 1]) {
       Object.assign(state, {

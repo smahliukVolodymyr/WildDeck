@@ -343,3 +343,37 @@ body:has(.board) header {
     gap: 1px;
   }
 }
+
+.board .back:has(.deal-progress) {
+  opacity: 1;
+}
+.deal-progress {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  max-width: 100%;
+  min-width: 0;
+  font-size: clamp(11px, 1.7dvh, 15px);
+}
+.deal-progress span {
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.deal-progress strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deal-progress svg {
+    animation: deal-spin 0.85s linear infinite;
+  }
+}
+@keyframes deal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

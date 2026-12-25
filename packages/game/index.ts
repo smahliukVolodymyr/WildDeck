@@ -47,7 +47,9 @@ function shuffle(a: number[]) {
   }
   return a;
 }
+const botTurnMs = 5000;
 export class Room {
+  lastPlay: { seat: number; cards: number[] } | null = null;
   p: Player[] = [];
   phase = "lobby";
   deck: number[] = [];
@@ -60,6 +62,7 @@ export class Room {
   drawUntil = false;
   stacking: Stacking = false;
   pending = 0;
+  drawnCard: number | null = null;
   callSeat: number | null = null;
   private reaction: { seat: number; at: number } | null = null;
   private clearCall() {
@@ -114,6 +117,7 @@ export class Room {
     return (this.turn + this.dir + this.p.length) % this.p.length;
   }
   fits(c: number) {
+    if (this.drawnCard != null) return c === this.drawnCard;
     if (this.pending > 0) return canStack(c, this.top, this.stacking);
     return (
       wild(c) || color(c) === this.activeColor || rank(c) === rank(this.top)
@@ -129,8 +133,7 @@ export class Room {
   }
   timer(t: number) {
     this.rev++;
-    this.end =
-      t + (this.current.bot ? (this.callSeat === null ? 1350 : 4800) : 30000);
+    this.end = t + (this.current.bot ? botTurnMs : 30000);
   }
   start(t: number) {
     if (this.p.length < 2 || this.phase === "play")
@@ -140,7 +143,9 @@ export class Room {
     const openers = deck.filter((c) => rank(c) < 7);
     this.pile = deck.splice(openers[randomInt(openers.length)], 1);
     this.deck = shuffle(deck);
+    this.lastPlay = null;
     this.pending = 0;
+    this.drawnCard = null;
     this.clearCall();
     this.wildColor = 0;
     this.colorChoice = null;
@@ -173,9 +178,16 @@ export class Room {
     const p = this.current;
     if (this.colorChoice || !Array.isArray(ids))
       throw new GameError("Помилка ходу");
+    if (this.drawnCard != null && !ids.length) {
+      this.drawnCard = null;
+      this.turn = this.next();
+      this.timer(t);
+      return;
+    }
     if (!ids.length) {
       this.clearCall();
       let n = 0;
+      const voluntary = !timeout && this.pending === 0;
       if (this.pending > 0) {
         // Paying a stack ends the turn, even on timeout or when drawing until a match.
         n = this.drawPenalty(p, this.pending);
@@ -195,10 +207,17 @@ export class Room {
         p.name +
         (timeout ? " • час вийшов" : "") +
         (n ? " • добір " + n : " • запас порожній, хід передано");
+      const last = p.hand.at(-1);
+      if (voluntary && n > 0 && last !== undefined && this.fits(last)) {
+        this.drawnCard = last;
+        this.rev++;
+        this.end = p.bot ? t + botTurnMs : Math.max(this.end, t + 5000);
+        return;
+      }
     } else {
       const r = rank(ids[0]);
       if (
-        (ids.length > 1 && !this.combo) ||
+        (ids.length > 1 && (!this.combo || this.drawnCard != null)) ||
         new Set(ids).size !== ids.length ||
         !this.fits(ids[0]) ||
         ids.some((c) => !p.hand.includes(c) || rank(c) !== r)
@@ -208,9 +227,11 @@ export class Room {
         this.validateColor(chosenColor);
         this.wildColor = chosenColor;
       }
+      this.drawnCard = null;
       this.clearCall();
       p.hand = p.hand.filter((c) => !ids.includes(c));
       this.pile.push(...ids);
+      this.lastPlay = { seat: this.turn, cards: [...ids] };
       this.note =
         p.name +
         " • " +
@@ -310,7 +331,7 @@ export class Room {
           ? []
           : [
               c,
-              ...(this.combo
+              ...(this.combo && this.drawnCard == null
                 ? p.hand.filter((x) => x !== c && rank(x) === rank(c))
                 : []),
             ];
@@ -324,12 +345,14 @@ export class Room {
     }
   }
   view(me: Player) {
+    const serverNow = Date.now();
     return {
       phase: this.phase,
       combo: this.combo,
       drawUntil: this.drawUntil ?? this.combo,
       stacking: this.stacking,
       pending: this.pending,
+      drawnCard: me === this.current ? this.drawnCard : null,
       choosingColor: this.colorChoice !== null,
       colorCount: this.colorChoice?.count ?? 0,
       calledBeforeColor: !!this.colorChoice?.called,
@@ -340,7 +363,10 @@ export class Room {
       dir: this.dir,
       note: this.note,
       rev: this.rev,
-      left: Math.max(0, Math.ceil((this.end - Date.now()) / 1000)),
+      lastPlay: this.lastPlay,
+      serverNow,
+      deadline: this.end,
+      left: Math.max(0, Math.ceil((this.end - serverNow) / 1000)),
       me: this.p.indexOf(me),
       hand: me.hand,
       players: this.p.map(({ name, avatar, bot, hand }) => ({

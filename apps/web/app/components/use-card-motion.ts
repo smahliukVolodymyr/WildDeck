@@ -1,11 +1,17 @@
-﻿import { useEffect, useLayoutEffect, useRef, type PointerEvent } from "react";
+﻿import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type PointerEvent,
+} from "react";
 import type { Room } from "@wild-deck/game";
 type State = ReturnType<Room["view"]>;
 type Point = { x: number; y: number };
 type Origin = Point & {
   slotX: number;
   width: number;
-  order: number;
+
   face: HTMLElement;
 };
 function center(el: Element): Point {
@@ -94,6 +100,10 @@ function flight(
   ];
 }
 export function useCardMotion(s: State | undefined) {
+  const [dealing, setDealing] = useState<{
+    seat: number;
+    count: number;
+  } | null>(null);
   const board = useRef<HTMLElement>(null);
   const previous = useRef<State | undefined>(undefined);
   const starts = useRef(new Map<number, Origin>());
@@ -162,7 +172,6 @@ export function useCardMotion(s: State | undefined) {
         slotX,
         width,
         face,
-        order: Number(el.querySelector(".absolute")?.textContent ?? 0),
       });
     });
   }
@@ -182,18 +191,42 @@ export function useCardMotion(s: State | undefined) {
       !s ||
       s.phase !== "play" ||
       old?.phase !== "play" ||
-      s.rev === old.rev ||
-      reduced()
+      s.rev === old.rev
     )
       return;
+
+    const seat = s.players.findIndex((p, i) => p.count > old.players[i]?.count);
+    const count =
+      seat < 0 ? 0 : s.players[seat].count - old.players[seat].count;
+    const step = Math.min(380, 3000 / Math.max(1, count));
+    const timers: number[] = [];
+    if (count) {
+      setDealing({ seat, count });
+      timers.push(
+        window.setTimeout(
+          () => setDealing(null),
+          Math.max(1250, step * count + 150),
+        ),
+      );
+    } else setDealing(null);
+    if (reduced())
+      return () => {
+        timers.forEach((id) => window.clearTimeout(id));
+        setDealing(null);
+      };
+    const queued: HTMLElement[] = [];
     const animations: Animation[] = [];
     const floating: HTMLElement[] = [];
     const hand = root.querySelector<HTMLElement>(".hand");
     const drawn = root.querySelector(".back");
     const top = root.querySelector<HTMLElement>(".table > .card");
-    const actor = root.querySelectorAll(".people > div")[old.turn];
+    const actor =
+      root.querySelectorAll(".people > div")[s.lastPlay?.seat ?? old.turn];
     const media = window.matchMedia(motionQuery);
     function clear() {
+      timers.forEach((id) => window.clearTimeout(id));
+      queued.forEach((el) => el.style.removeProperty("display"));
+      if (count) setDealing(null);
       animations.forEach((a) => a.cancel());
       floating.forEach((el) => el.remove());
       window.removeEventListener("resize", clear);
@@ -222,16 +255,29 @@ export function useCardMotion(s: State | undefined) {
       duration: number,
       delay: number,
       settle = false,
+      layer = 0,
+      landing = 0,
     ) {
       const clone = floatingCard(face, destination);
       floating.push(clone);
+      if (layer) {
+        clone.style.translate =
+          -Math.min(layer, 4) * 4 + "px " + -Math.min(layer, 4) * 2 + "px";
+      }
       const animation = animate(
         clone,
         flight(from, center(destination), scale, settle),
         duration,
         delay,
       );
-      animation.onfinish = () => clone.remove();
+      if (layer) {
+        animate(
+          clone,
+          [{ opacity: 1 }, { opacity: 0 }],
+          135,
+          Math.max(0, landing - 135),
+        ).onfinish = () => clone.remove();
+      } else animation.onfinish = () => clone.remove();
     }
     function hold(destination: HTMLElement, duration: number) {
       animate(destination, [{ opacity: 0 }, { opacity: 0 }], duration);
@@ -246,16 +292,10 @@ export function useCardMotion(s: State | undefined) {
         const dragged = !!(local && drop);
         const duration = dragged ? 230 : playDuration;
         const progress = Math.min(elapsed, duration - 1);
-        const group =
-          local && !dragged
-            ? [...starts.current.entries()]
-                .filter(
-                  ([id, origin]) =>
-                    id !== s.top && origin.order > 0 && !s.hand.includes(id),
-                )
-                .sort((a, b) => a[1].order - b[1].order)
-            : [];
-        const stagger = Math.min(90, 240 / Math.max(1, group.length));
+        const group = Array.from(
+          root.querySelectorAll<HTMLElement>(".played-cards .card"),
+        );
+        const stagger = Math.min(175, 850 / Math.max(1, group.length));
         const delay = stagger * group.length;
         if (previousFace.current) {
           const prior = floatingCard(previousFace.current, top);
@@ -268,16 +308,21 @@ export function useCardMotion(s: State | undefined) {
           );
           fade.onfinish = () => prior.remove();
         }
-        group.forEach(([, start], i) =>
+        group.forEach((face, i) => {
+          const card = s.lastPlay?.cards[i];
+          const start = card == null ? undefined : starts.current.get(card);
           transfer(
-            start.face,
+            face,
             top,
-            start,
-            start.width / top.offsetWidth,
+            dragged ? from : (start ?? from),
+            start ? start.width / top.offsetWidth : 0.46,
             duration,
             stagger * i,
-          ),
-        );
+            dragged,
+            group.length - i,
+            duration + delay,
+          );
+        });
         hold(top, duration + delay - progress);
         transfer(
           top,
@@ -304,9 +349,50 @@ export function useCardMotion(s: State | undefined) {
       hand?.removeEventListener("scroll", clearHand);
     }
     if (hand && drawn) {
+      const buttons = Array.from(
+        hand.querySelectorAll<HTMLElement>("[data-card]"),
+      );
+      const incoming = buttons.filter(
+        (el) => !starts.current.has(Number(el.dataset.card)),
+      );
+      if (incoming.length > 1) {
+        // Add slots one at a time so off-screen cards also travel from the deck.
+        queued.push(...incoming);
+        for (const el of incoming) el.style.display = "none";
+        const interval = Math.min(380, 3000 / incoming.length);
+        const duration = Math.max(100, interval * 0.96);
+        function deal(el: HTMLElement) {
+          if (!hand || !drawn) return;
+          const prior = buttons
+            .filter((b) => b.style.display !== "none")
+            .map((b) => ({ b, x: center(b).x }));
+          el.style.removeProperty("display");
+          hand.scrollLeft = hand.scrollWidth;
+          for (const { b, x } of prior) {
+            const dx = x - center(b).x;
+            if (Math.abs(dx) > 1 && Math.abs(dx) < hand.clientWidth)
+              animate(
+                b,
+                [{ translate: dx + "px 0", easing }, { translate: "0 0" }],
+                Math.min(220, interval),
+              );
+          }
+          const face = el.querySelector<HTMLElement>(".card")!;
+          face.style.animation = "none";
+          hold(el, duration);
+          transfer(face, face, center(drawn), 0.85, duration, 0);
+        }
+        incoming.forEach((el, i) => {
+          if (!i) deal(el);
+          else timers.push(window.setTimeout(() => deal(el), i * interval));
+        });
+        media.addEventListener("change", clear);
+        window.addEventListener("resize", clear);
+        return clear;
+      }
       const origin = center(drawn);
       const bounds = hand.getBoundingClientRect();
-      let added = 0;
+
       hand.querySelectorAll<HTMLElement>("[data-card]").forEach((el) => {
         const pos = starts.current.get(Number(el.dataset.card));
         if (!pos) {
@@ -315,7 +401,7 @@ export function useCardMotion(s: State | undefined) {
           card.style.animation = "none";
           const dest = card.getBoundingClientRect();
           if (dest.right <= bounds.left || dest.left >= bounds.right) return;
-          const delay = Math.min(added++, 5) * 65;
+          const delay = 0;
           hold(card, dealDuration + delay);
           transfer(card, card, origin, 0.85, dealDuration, delay);
         } else {
@@ -330,7 +416,7 @@ export function useCardMotion(s: State | undefined) {
         }
       });
     }
-    if (!animations.length) return;
+    if (!animations.length && !timers.length) return;
     media.addEventListener("change", clear);
     window.addEventListener("resize", clear);
     hand?.addEventListener("scroll", clearHand, { passive: true });
@@ -413,5 +499,5 @@ export function useCardMotion(s: State | undefined) {
     button.addEventListener("lostpointercapture", cleanup);
     window.addEventListener("blur", cleanup);
   }
-  return { board, capture, begin, suppress, launch, cancelLaunch };
+  return { dealing, board, capture, begin, suppress, launch, cancelLaunch };
 }

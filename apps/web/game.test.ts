@@ -55,8 +55,15 @@ test("join, reload, reject duplicate move", async () => {
   const a = await api({ id, key, action: "start", rev: 0 });
   assert.deepEqual((await api({ id, key, action: "poll" })).hand, a.hand);
   const move = { id, key, rev: a.rev, action: "move", ids: [] };
-  await api(move);
-  assert.equal((await api(move)).hand.length, 8);
+  const drawn = await api(move);
+  const duplicate = await api(move);
+  assert.equal(duplicate.hand.length, 8);
+  assert.equal(duplicate.rev, drawn.rev);
+  assert.equal(duplicate.turn, drawn.drawnCard == null ? 1 : 0);
+  if (drawn.drawnCard != null) {
+    const passed = await api({ ...move, rev: drawn.rev });
+    assert.equal(passed.hand.length, 8);
+  }
   assert.equal((await api({ id, key: b.key, action: "poll" })).turn, 1);
 });
 test("bot names avoid collisions and only the host can remove a bot before a human seat", async () => {
@@ -166,6 +173,8 @@ test("draw until match works even with single-card turns", () => {
   r.deck = [4, 12, 13, 14];
   r.move([], false, 1);
   assert.deepEqual(r.p[0].hand.slice(-3), [14, 13, 12]);
+  assert.equal(r.turn, 0);
+  r.move([12], false, 2);
   assert.equal(r.turn, 1);
 });
 test("winning move ends timer and rematch deals fresh hands", () => {
@@ -433,4 +442,91 @@ test("four twos allow an upgrade based on the last card", () => {
   r.move([11], false, 2, false, 0);
   assert.equal(r.pending, 12);
   assert.equal(r.fits(10), false);
+});
+
+test("a drawn wild is private, survives reload and accepts a color after play", () => {
+  const r = table();
+  r.combo = true;
+  r.current.hand = [13, 14];
+  r.deck = [2, 144];
+  r.move([], false, 1);
+  assert.equal(r.view(r.p[1]).drawnCard, null);
+  const restored = Object.assign(new Room(), JSON.parse(JSON.stringify(r)));
+  assert.equal(restored.view(restored.current).drawnCard, 144);
+  restored.move([144], false, 2);
+  assert.ok(restored.view(restored.current).choosingColor);
+  restored.chooseColor(3, 3);
+  assert.equal(restored.activeColor, 3);
+  assert.equal(restored.turn, 1);
+  assert.equal(restored.drawnCard, null);
+});
+test("only the drawn card can be played, even in combo mode", () => {
+  const r = table();
+  r.combo = true;
+  r.current.hand = [1, 2];
+  r.deck = [3, 49];
+  r.move([], false, 1);
+  assert.throws(() => r.move([1], false, 2));
+  assert.throws(() => r.move([49, 1], false, 2));
+  r.move([], false, 3);
+  assert.equal(r.turn, 1);
+  assert.deepEqual(r.deck, [3]);
+});
+test("timing out after drawing does not draw twice", () => {
+  const r = table();
+  r.deck = [2, 0];
+  r.move([], false, 1);
+  assert.equal(r.drawnCard, 0);
+  r.tick(r.end);
+  assert.equal(r.turn, 1);
+  assert.deepEqual(r.deck, [2]);
+});
+test("bots play the matching wild after drawing until a match", () => {
+  const r = table();
+  r.drawUntil = true;
+  r.current.bot = true;
+  r.current.hand = [13, 14];
+  r.deck = [2, 144, 15];
+  r.tick(r.end);
+  assert.equal(r.drawnCard, 144);
+  r.tick(r.end);
+  assert.equal(r.turn, 1);
+  assert.equal(r.top, 144);
+  assert.equal(r.activeColor, 1);
+});
+
+for (const drawUntil of [false, true])
+  test(
+    "drawn +4 lets the player choose color and applies exactly one penalty, drawUntil=" +
+      drawUntil,
+    () => {
+      const r = table();
+      r.drawUntil = drawUntil;
+      r.current.hand = [13, 14];
+      r.deck = [5, 4, 3, 2, 11, ...(drawUntil ? [15] : [])];
+      r.move([], false, 1);
+      assert.equal(r.turn, 0);
+      assert.equal(r.drawnCard, 11);
+      r.move([11], false, 2);
+      assert.equal(r.turn, 0);
+      assert.ok(r.view(r.current).choosingColor);
+      r.chooseColor(2, 3);
+      assert.equal(r.activeColor, 2);
+      assert.equal(r.turn, 2);
+      assert.equal(r.p[1].hand.length, 11);
+    },
+  );
+
+test("a bot waits five seconds and publishes the entire discard in order", () => {
+  const r = table();
+  r.combo = true;
+  r.p[1].bot = true;
+  r.p[0].hand = [1, 2, 3];
+  r.p[1].hand = [4, 16, 28, 6, 7];
+  r.move([1], false, 100);
+  assert.equal(r.end, 5100);
+  r.tick(5099);
+  assert.equal(r.turn, 1);
+  r.tick(5100);
+  assert.deepEqual(r.view(r.p[2]).lastPlay, { seat: 1, cards: [4, 16, 28] });
 });

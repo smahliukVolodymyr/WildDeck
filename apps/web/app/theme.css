@@ -1,0 +1,63 @@
+@theme static {
+  --color-ink: #faf9ff;
+  --color-glow: #352968;
+  --color-canvas: #100e22;
+  --color-accent: #dcff71;
+  --color-wash: #ffffff09;
+  --color-line: #ffffff1f;
+  --color-hover: #ffffff18;
+  --color-rim: #ffffffad;
+  --color-shade: #09042555;
+  --color-inset: #0001;
+  --color-print: #20152e;
+  --color-detail: #ffffff66;
+  --color-coral: #ff727e;
+  --color-sky: #80cbff;
+  --color-gold: #ffd462;
+  --color-mint: #61ebbc;
+  --color-muted: #c6c2df;
+  --color-panel: #211e38;
+  --color-shadow: #09052144;
+  --color-field: #141229;
+  --color-focus: #ad99ff;
+  --color-active: #ac92ff;
+  --color-selected: #9976ff24;
+  --color-hint: #bfaaff;
+  --color-button-ink: #17152c;
+  --color-stripe: #7251ca;
+  --color-stripe-alt: #694aba;
+  --color-danger: #842942;
+  --color-scrim: #08061ccc;
+  --color-action: #dcff71;
+  --color-paper: #fff;
+  --color-avatar-0: #ff815e;
+  --color-avatar-1: #d5baff;
+  --color-avatar-2: #97ec75;
+  --color-avatar-3: #68d7ff;
+  --color-avatar-4: #ffce56;
+  --color-avatar-5: #ada4ff;
+  --color-avatar-6: #ff99c1;
+  --color-avatar-7: #5bf1cf;
+  --color-face-ink: #241937;
+}
+:root {
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-ink: #211939;
+  --color-glow: #e4d9ff;
+  --color-canvas: #f7f6ff;
+  --color-accent: #6132bc;
+  --color-wash: #452a8109;
+  --color-line: #452a8129;
+  --color-hover: #452a8117;
+  --color-muted: #564d70;
+  --color-panel: #fff;
+  --color-field: #f5f2ff;
+  --color-focus: #6132bc;
+  --color-active: #7044c8;
+  --color-selected: #ede5ff;
+  --color-hint: #6837be;
+  --color-shadow: #49318c14;
+}

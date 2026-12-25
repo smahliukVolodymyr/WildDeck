@@ -1,5 +1,5 @@
 {
-  "name": "barva",
+  "name": "uno-games",
   "private": true,
   "workspaces": [
     "apps/*",
@@ -9,6 +9,13 @@
     "dev": "npm run dev -w @barva/web",
     "build": "npm run build -w @barva/web",
     "start": "npm run start -w @barva/web",
-    "test": "npm run test -w @barva/web"
+    "test": "npm run test -w @barva/web",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3"
   }
 }

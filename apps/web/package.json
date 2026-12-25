@@ -8,15 +8,19 @@
     "start": "next start"
   },
   "dependencies": {
+    "@barva/game": "1.0.0",
+    "@netlify/blobs": "^11.1.15",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
+    "postcss": "^8.5.35",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
-    "typescript": "^5.9.3",
-    "@barva/game": "1.0.0"
+    "typescript": "^5.9.3"
   }
 }

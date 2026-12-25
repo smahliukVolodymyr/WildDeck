@@ -11,7 +11,12 @@ import {
   ChevronRight,
 } from "lucide-react";
 import type { Room } from "@barva/game";
-const faces = Array.from("🦊🐼🐸🐳🐯🐨🐙🐥"),
+import { ThemeToggle } from "./theme-toggle";
+import { Avatar, avatars } from "./avatar";
+import { Logo } from "./logo";
+import { translate } from "./messages";
+import { ui, avatarNames } from "./i18n";
+const faces = avatars,
   symbols = ["1", "2", "3", "4", "5", "6", "7", "↺", "⊘", "⇄", "+2"],
   marks = ["●", "✦", "▲", "◆"];
 type State = ReturnType<Room["view"]> & { key: string; id: string };
@@ -27,6 +32,20 @@ function Card({ c }: { c: number }) {
   );
 }
 export default function Home() {
+  const [english, setEnglish] = useState(false);
+  const language = english ? "en" : "uk";
+  const t = ui[language];
+  useEffect(() => {
+    setEnglish(localStorage.getItem("barva-language") === "en");
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = t.title;
+  }, [language, t]);
+  const playerName = (p: State["players"][number]) =>
+    p.bot ? translate(p.name, english) : p.name;
+  const cardLabel = (c: number) =>
+    [t.colors[color(c)], t.specials[(c % 11) - 7] ?? symbols[c % 11]].join(" ");
   const [s, set] = useState<State>(),
     [id, room] = useState(""),
     [name, nick] = useState(""),
@@ -71,7 +90,7 @@ export default function Home() {
         msg(data.error);
         return;
       }
-      if (!poll || last.current !== data.rev) msg("");
+      if (!poll || last.current !== data.rev || error === "offline") msg("");
       if (last.current !== data.rev) {
         pick([]);
         say(false);
@@ -82,7 +101,7 @@ export default function Home() {
       room(data.id);
       set(data);
     } catch {
-      msg("Немає зв’язку. Перевір мережу.");
+      if (n === seq.current) msg("offline");
     } finally {
       if (poll) polling.current = false;
       else busy.current = false;
@@ -94,9 +113,29 @@ export default function Home() {
     if (code && localStorage.getItem("barva:" + code)) void send("poll", code);
   }, []);
   useEffect(() => {
+    if (!id || s || !localStorage.getItem("barva:" + id)) return;
+    const restore = () => void send("poll", id);
+    window.addEventListener("online", restore);
+    const timer = error === "offline" ? setInterval(restore, 5000) : undefined;
+    return () => {
+      window.removeEventListener("online", restore);
+      clearInterval(timer);
+    };
+  }, [id, s, error]);
+  useEffect(() => {
     if (!s) return;
-    const t = setInterval(() => send("poll"), 750);
-    return () => clearInterval(t);
+    const refresh = () => {
+      if (!document.hidden) void send("poll");
+    };
+    const t = setInterval(
+      refresh,
+      s.phase === "play" ? 1500 : s.phase === "win" ? 8000 : 4000,
+    );
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [s, id, error]);
   const mine = s?.turn === s?.me,
     host = s?.me === 0,
@@ -104,71 +143,82 @@ export default function Home() {
   return (
     <>
       <header>
-        <a href="/">
-          <i>✦</i>Барва
-        </a>
-        <button className="rules" onClick={() => dialog.current?.showModal()}>
+        <Logo />
+        <ThemeToggle label={t.theme} />
+        <button
+          className="size-11 shrink-0"
+          aria-label={english ? "Українська" : "English"}
+          onClick={() => {
+            localStorage.setItem("barva-language", english ? "uk" : "en");
+            setEnglish(!english);
+          }}
+        >
+          {english ? "UA" : "EN"}
+        </button>
+        <button
+          className="rules"
+          aria-label={t.rules}
+          onClick={() => dialog.current?.showModal()}
+        >
           <BookOpen size={18} />
-          Правила
+          <span className="max-sm:hidden">{t.rules}</span>
         </button>
       </header>
       {!s ? (
         <main>
           <section className="intro">
-            <div className="fan">
+            <div className="fan" aria-hidden="true">
               {[14, 4, 28, 34].map((c) => (
                 <Card c={c} key={c} />
               ))}
             </div>
             <h1>
-              Злови свою
+              {t.hero}
               <br />
-              <strong>барву!</strong>
+              <strong>{t.highlight}</strong>
             </h1>
             <p>
-              <Users size={18} /> 2–8 гравців <span>•</span> З друзями або
-              ботами
+              <Users size={18} /> {t.players} <span>•</span> {t.company}
             </p>
           </section>
           <section className="box">
-            <h2>{id ? "Вхід у кімнату" : "Нова кімната"}</h2>
-            <label htmlFor="nick">Твій нік</label>
+            <h2>{id ? t.joinTitle : t.newTitle}</h2>
+            <label htmlFor="nick">{t.nick}</label>
             <input
               id="nick"
               maxLength={18}
-              placeholder="Введи ім’я"
+              placeholder={t.placeholder}
               value={name}
               onChange={(e) => nick(e.target.value)}
             />
-            <label>Аватар</label>
+            <label>{t.avatar}</label>
             <div className="faces">
               {faces.map((x, i) => (
                 <button
                   key={x}
+                  aria-label={english ? avatarNames[i] : x}
+                  aria-pressed={avatar === i}
                   className={avatar === i ? "on" : ""}
                   onClick={() => face(i)}
                 >
-                  {x}
+                  <Avatar i={i} />
                 </button>
               ))}
             </div>
             {!id && (
               <>
-                <label>Режим гри</label>
-                {["Класика", "Комбо"].map((x, i) => (
+                <label>{t.mode}</label>
+                {t.modes.map((x, i) => (
                   <button
                     key={x}
+                    aria-pressed={combo === !!i}
                     className={"option " + (combo === !!i ? "on" : "")}
                     onClick={() => mode(!!i)}
                   >
                     <Layers />
                     <div>
                       {x}
-                      <small>
-                        {i
-                          ? "Однакові значення разом. Добір до збігу."
-                          : "Одна карта за хід. Добір по одній."}
-                      </small>
+                      <small>{t.descriptions[i]}</small>
                     </div>
                     {combo === !!i && <Check />}
                   </button>
@@ -180,7 +230,7 @@ export default function Home() {
               disabled={!name.trim()}
               onClick={() => send(id ? "join" : "create")}
             >
-              {id ? "Приєднатися" : "Створити кімнату"}
+              {id ? t.join : t.create}
               <ArrowRight />
             </button>
           </section>
@@ -188,22 +238,26 @@ export default function Home() {
       ) : (
         <article>
           <p>
-            {s.combo ? "Комбо" : "Класика"} · {s.players.length}/8{" "}
+            {t.modes[Number(s.combo)]} · {s.players.length}/8{" "}
             {playing && (s.dir === 1 ? "↻" : "↺")}
           </p>
           <div className="people">
             {s.players.map((p, i) => (
               <div key={i} className={playing && s.turn === i ? "on" : ""}>
-                {faces[p.avatar]} {p.name}
-                {i === s.me ? " (ти)" : ""} {playing && " · " + p.count}
+                <Avatar i={p.avatar} />
+                <span title={playerName(p)}>
+                  {i === s.me ? t.you : playerName(p)}
+                </span>
+                {playing && <b>{p.count}</b>}
               </div>
             ))}
           </div>
           {s.phase === "lobby" ? (
             <section className="box lobby">
-              <h2>Збираємо компанію</h2>
+              <h2>{t.lobby}</h2>
               <input
                 readOnly
+                aria-label={t.link}
                 onFocus={(e) => e.target.select()}
                 value={location.href}
               />
@@ -214,24 +268,24 @@ export default function Home() {
                     await navigator.clipboard.writeText(location.href);
                     copy(true);
                   } catch {
-                    msg("Скопіюй посилання з поля вище");
+                    msg("copyFailed");
                   }
                 }}
               >
                 <Copy />
-                {copied ? "Скопійовано" : "Копіювати запрошення"}
+                {copied ? t.copied : t.copy}
               </button>
               {host ? (
                 <>
                   {s.players.length < 8 && (
                     <button className="option" onClick={() => send("bot")}>
                       <Plus />
-                      Додати бота
+                      {t.addBot}
                     </button>
                   )}
-                  {s.players.at(-1)?.bot && (
+                  {s.players.some((p) => p.bot) && (
                     <button onClick={() => send("remove")}>
-                      Прибрати бота
+                      {t.removeBot}
                     </button>
                   )}
                   <button
@@ -239,19 +293,19 @@ export default function Home() {
                     disabled={s.players.length < 2}
                     onClick={() => send("start")}
                   >
-                    Почати гру
+                    {t.start}
                     <ChevronRight />
                   </button>
                 </>
               ) : (
-                <p>Чекаємо на старт</p>
+                <p>{t.waiting}</p>
               )}
             </section>
           ) : playing ? (
             <>
               <h2>
-                {mine ? "Твій хід" : "Ходить " + s.players[s.turn].name} ·{" "}
-                {s.left} с
+                {mine ? t.yourTurn : t.turn(playerName(s.players[s.turn]))} ·{" "}
+                {s.left} {t.seconds}
               </h2>
               <div className="table">
                 <button
@@ -262,11 +316,11 @@ export default function Home() {
                     send("moveEmpty");
                   }}
                 >
-                  ✦<small>Взяти</small>
+                  ✦<small>{t.draw}</small>
                 </button>
                 <Card c={s.top} key={s.rev} />
               </div>
-              <p>{s.note}</p>
+              <p>{translate(s.note, english)}</p>
               <div className="hand">
                 {s.hand.map((c) => {
                   const selected = ids.includes(c),
@@ -277,6 +331,8 @@ export default function Home() {
                   return (
                     <button
                       key={c}
+                      aria-label={cardLabel(c)}
+                      aria-pressed={selected}
                       disabled={!mine || (!ok && !selected)}
                       className={selected ? "selected" : ""}
                       onClick={() =>
@@ -290,6 +346,11 @@ export default function Home() {
                       }
                     >
                       <Card c={c} />
+                      {selected && s.combo && (
+                        <span className="absolute -top-3 -right-1 z-10 size-6 rounded-full bg-action text-print text-sm leading-6">
+                          {ids.indexOf(c) + 1}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -300,24 +361,24 @@ export default function Home() {
                   disabled={!mine || s.hand.length - ids.length !== 1}
                   onClick={() => say(!call)}
                 >
-                  Остання! {call ? "✓" : ""}
+                  {t.last} {call ? "✓" : ""}
                 </button>
                 <button
                   className="primary"
                   disabled={!mine || !ids.length}
                   onClick={() => send("move")}
                 >
-                  Зіграти {ids.length || ""}
+                  {t.play} {ids.length || ""}
                 </button>
               </div>
             </>
           ) : (
             <>
-              <h1>🏆 {s.players[s.turn].name}</h1>
-              <p>Перемога!</p>
+              <h1>🏆 {playerName(s.players[s.turn])}</h1>
+              <p>{t.victory}</p>
               {host && (
                 <button className="primary" onClick={() => send("start")}>
-                  Реванш
+                  {t.rematch}
                 </button>
               )}
             </>
@@ -326,40 +387,24 @@ export default function Home() {
       )}
       {error && (
         <button className="error" onClick={() => msg("")}>
-          {error} ×
+          {error === "offline" || error === "copyFailed"
+            ? t[error]
+            : translate(error, english)}{" "}
+          ×
         </button>
       )}
       <dialog ref={dialog}>
         <button
           style={{ float: "right" }}
+          aria-label={t.close}
           onClick={() => dialog.current?.close()}
         >
           ✕
         </button>
-        <h2>Як грати</h2>
-        <p>
-          У кожного 6 карт. Перемагає той, хто першим скине всі. Зістав колір
-          (значок) або значення з верхньою картою. Обери карту й натисни
-          «Зіграти».
-        </p>
-        <p>
-          Класика — одна карта за хід. Комбо — можна додати карти того ж
-          значення будь-якого кольору. Остання задає колір, ефект діє один раз.
-          Повторний клік знімає карту й усі наступні.
-        </p>
-        <p>
-          Замість ходу натисни «Взяти». У класиці береш одну, у комбо — до
-          першого збігу або вичерпання запасу. Через 30 с автоматично береш одну
-          й передаєш хід.
-        </p>
-        <p>
-          ↺ Зміни напрямок. ⊘ Пропусти наступного. +2 Наступний бере дві та
-          пропускає хід. ⇄ Кожен передає випадкову карту наступному.
-        </p>
-        <p>
-          Залишиться одна карта? Перед підтвердженням натисни «Остання!», інакше
-          добереш дві. Перемога завершує гру одразу.
-        </p>
+        <h2>{t.how}</h2>
+        {t.instructions.map((rule) => (
+          <p key={rule}>{rule}</p>
+        ))}
       </dialog>
     </>
   );

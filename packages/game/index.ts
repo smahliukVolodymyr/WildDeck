@@ -1,4 +1,4 @@
-import { randomUUID, randomInt } from "node:crypto";
+﻿import { randomUUID, randomInt } from "node:crypto";
 export const faces = ["🦊", "🐼", "🐸", "🐳", "🐯", "🐨", "🐙", "🐥"];
 type Player = {
   key: string;
@@ -16,7 +16,7 @@ export function player(name: string, avatar: number, bot = false): Player {
     !Number.isInteger(avatar) ||
     !faces[avatar]
   )
-    throw Error("Перевір нік та аватар");
+    throw new GameError("Перевір нік та аватар");
   return {
     name: name.trim().slice(0, 18),
     avatar,
@@ -58,8 +58,9 @@ export class Room {
   }
   add(p: Player) {
     if (this.phase != "lobby" || this.p.length >= 8)
-      throw Error("Кімната заповнена або гра вже триває");
-    if (this.p.some((x) => x.name === p.name)) throw Error("Цей нік зайнято");
+      throw new GameError("Кімната заповнена або гра вже триває");
+    if (this.p.some((x) => x.name === p.name))
+      throw new GameError("Цей нік зайнято");
     this.p.push(p);
   }
   timer(t: number) {
@@ -68,7 +69,7 @@ export class Room {
   }
   start(t: number) {
     if (this.p.length < 2 || this.phase === "play")
-      throw Error("Потрібно хоча б двоє");
+      throw new GameError("Потрібно хоча б двоє");
     this.deck = shuffle(Array.from({ length: 132 }, (_, i) => i));
     this.pile = [this.deck.pop()!];
     this.p.forEach((x) => (x.hand = this.deck.splice(-6)));
@@ -87,7 +88,7 @@ export class Room {
   }
   move(ids: number[], call: boolean, t: number, timeout = false) {
     const p = this.current;
-    if (!Array.isArray(ids)) throw Error("Помилка ходу");
+    if (!Array.isArray(ids)) throw new GameError("Помилка ходу");
     if (!ids.length) {
       let n = 0;
       while (this.draw(p)) {
@@ -95,7 +96,10 @@ export class Room {
         if (timeout || !this.combo || this.fits(p.hand[p.hand.length - 1]))
           break;
       }
-      this.note = p.name + (timeout ? " • час вийшов" : "") + " • добір " + n;
+      this.note =
+        p.name +
+        (timeout ? " • час вийшов" : "") +
+        (n ? " • добір " + n : " • запас порожній, хід передано");
     } else {
       const r = rank(ids[0]);
       if (
@@ -104,7 +108,7 @@ export class Room {
         !this.fits(ids[0]) ||
         ids.some((c) => !p.hand.includes(c) || rank(c) !== r)
       )
-        throw Error("Перевір вибрані карти");
+        throw new GameError("Перевір вибрані карти");
       p.hand = p.hand.filter((c) => !ids.includes(c));
       this.pile.push(...ids);
       this.note =
@@ -194,3 +198,5 @@ export class Room {
     };
   }
 }
+
+export class GameError extends Error {}

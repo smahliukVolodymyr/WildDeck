@@ -17,6 +17,7 @@ import {
 import { PlayerRoster } from "./components/player-roster";
 import { TurnWheel } from "./components/turn-wheel";
 import { useCardMotion } from "./components/use-card-motion";
+import { useHandLayout } from "./components/use-hand-layout";
 import { RulesModal } from "./components/rules-modal";
 import { rank, color, wild } from "@barva/game/cards";
 import type { Room } from "@barva/game";
@@ -65,6 +66,7 @@ export default function Home() {
   const polling = useRef(false);
   const lastTap = useRef<{ card: number; time: number } | null>(null);
   const motion = useCardMotion(s);
+  const handRef = useHandLayout(s?.phase === "play" ? s.hand.length : 0);
   async function send(action: string, code = id, cards = ids) {
     const poll = action === "poll";
     if (busy.current || (poll && polling.current)) return;
@@ -328,7 +330,13 @@ export default function Home() {
                     ? t.pending(symbols[rank(s.top)], s.pending)
                     : translate(s.note, english)}
               </p>
-              <div className="hand">
+              <div
+                className="hand"
+                ref={handRef}
+                tabIndex={0}
+                role="group"
+                aria-label={english ? "Your cards" : "Твої карти"}
+              >
                 {s.hand.map((c) => {
                   const selected = ids.includes(c),
                     ok =

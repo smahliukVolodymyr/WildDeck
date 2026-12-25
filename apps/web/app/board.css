@@ -58,11 +58,34 @@ body:has(.board) header {
   padding: 30px 8px 7px;
   margin-top: -10px;
   scrollbar-width: thin;
+  scrollbar-color: var(--color-hint) var(--color-wash);
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 8px;
   overscroll-behavior-inline: contain;
 }
 .board .hand button {
   flex: none;
   position: relative;
+  scroll-snap-align: start;
+}
+.board .hand button:last-child {
+  scroll-snap-align: end;
+}
+.board .hand:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: 16px;
+}
+.board .hand::-webkit-scrollbar {
+  height: 6px;
+}
+.board .hand::-webkit-scrollbar-thumb {
+  background: var(--color-hint);
+  border-radius: 99px;
+}
+.board .hand::-webkit-scrollbar-track {
+  background: var(--color-wash);
+  border-radius: 99px;
 }
 .board :is(.card, .back) {
   height: var(--card-height);
@@ -75,8 +98,11 @@ body:has(.board) header {
   padding: 0;
   flex-wrap: nowrap;
 }
-.board .actions button {
-  padding: clamp(8px, 1.5dvh, 16px) 18px;
+.board .actions button,
+.board .actions button.primary {
+  width: clamp(116px, 30vw, 160px);
+  white-space: nowrap;
+  padding: clamp(8px, 1.5dvh, 16px) 8px;
   min-height: 44px;
 }
 .board .color-picker {
@@ -84,13 +110,14 @@ body:has(.board) header {
 }
 @media (max-width: 900px) {
   .board .people {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     width: 100%;
     gap: 4px;
   }
-  .board .people:not(:has(> :nth-child(5))) {
-    display: flex;
+  .board .people:has(> :nth-child(5)) div {
+    flex: 0 0 calc((100% - 12px) / 4);
   }
   .board .people div {
     padding: 3px 5px;
@@ -126,9 +153,6 @@ body:has(.board) header {
   }
   .board .color-picker strong {
     display: none;
-  }
-  .board .actions .primary {
-    width: 138px;
   }
   .board [role="status"] {
     font-size: 13px;
@@ -178,9 +202,13 @@ body:has(.board) header {
   }
   .board .people {
     grid-area: players;
+    flex-wrap: nowrap;
     display: flex;
     width: 100%;
     font-size: 12px;
+  }
+  .board .people:has(> :nth-child(5)) div {
+    flex: 1 1 0;
   }
   .board .people div {
     display: flex;

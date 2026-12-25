@@ -12,7 +12,8 @@
     "test": "npm run test -w @barva/web",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node tests/browser.mjs",
+    "demo": "node tests/demo.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.66.1",

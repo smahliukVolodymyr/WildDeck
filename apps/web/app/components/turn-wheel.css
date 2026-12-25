@@ -1,0 +1,110 @@
+.board .table:has(.turn-wheel) {
+  width: 100%;
+  min-width: 0;
+  flex-wrap: nowrap;
+  gap: clamp(6px, 2.5vw, 32px);
+}
+
+.turn-wheel {
+  --wheel-accent: var(--color-accent);
+  position: relative;
+  flex: 0 1 var(--card-height, 132px);
+  min-width: 0;
+  aspect-ratio: 1;
+  container-type: inline-size;
+  color: var(--color-ink);
+}
+.turn-wheel[data-urgent="true"] {
+  --wheel-accent: var(--color-coral);
+}
+.turn-wheel svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.turn-wheel-face {
+  fill: var(--color-panel);
+  stroke: var(--color-line);
+  stroke-width: 3;
+}
+.turn-wheel-progress {
+  stroke: var(--wheel-accent);
+  stroke-width: 3;
+  transition: stroke-dashoffset 1.4s linear;
+}
+.turn-wheel-arrows {
+  stroke: var(--color-hint);
+  stroke-width: 2.5;
+  transform-origin: center;
+  animation: turn-orbit 12s linear infinite;
+}
+.turn-wheel-content {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  line-height: 1.15;
+  font-weight: 700;
+  gap: 1cqi;
+  animation: turn-arrival 240ms ease-out;
+}
+.turn-wheel-content span {
+  width: 58cqi;
+  font-size: clamp(10px, 11cqi, 15px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.turn-wheel-content span:last-child {
+  color: var(--color-muted);
+  font-size: clamp(9px, 9cqi, 13px);
+  font-weight: 500;
+}
+.turn-wheel-content b {
+  font-size: 19cqi;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-accent);
+}
+.turn-wheel-content small {
+  font-size: 0.64em;
+}
+@keyframes turn-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes turn-arrival {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@media (max-height: 510px) {
+  .board .table:has(.turn-wheel) {
+    gap: 4px;
+    --card-height: clamp(40px, min(13.5vw, 21dvh), 96px);
+  }
+}
+@container (max-width: 62px) {
+  .turn-wheel-content span {
+    display: none;
+  }
+  .turn-wheel-content b {
+    font-size: 21cqi;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-wheel .turn-wheel-content,
+  .turn-wheel .turn-wheel-arrows {
+    animation: none;
+  }
+  .turn-wheel .turn-wheel-progress {
+    transition: none;
+  }
+}

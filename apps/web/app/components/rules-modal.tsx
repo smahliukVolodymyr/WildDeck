@@ -1,5 +1,6 @@
 import type { ui } from "../i18n";
 import type { RefObject } from "react";
+import { Card } from "./card";
 export function RulesModal({
   dialog,
   t,
@@ -17,6 +18,14 @@ export function RulesModal({
         ✕
       </button>
       <h2>{t.how}</h2>
+      <div className="card-guide">
+        {[7, 20, 33, 46, 11, 144].map((card, i) => (
+          <div key={card}>
+            <Card c={card} />
+            <span>{t.specials[i]}</span>
+          </div>
+        ))}
+      </div>
       {t.instructions.map((rule) => (
         <p key={rule}>{rule}</p>
       ))}

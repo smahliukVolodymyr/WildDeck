@@ -74,6 +74,43 @@ try {
   await page.click(".back");
   await guest.locator(".back:enabled").waitFor();
   assert.equal(await page.locator(".hand button").count(), 8);
+  const practice = await browser.newPage({
+    viewport: { width: 375, height: 667 },
+  });
+  const demo = {
+    id: "practice",
+    key: "demo",
+    me: 0,
+    turn: 0,
+    rev: 1,
+    dir: 1,
+    left: 28,
+    phase: "play",
+    pending: 0,
+    players: [
+      { name: "Alex", avatar: 1, count: 7 },
+      { name: "Kim", avatar: 2, count: 7 },
+    ],
+    hand: [7, 1, 2, 3, 4, 5, 6],
+    top: 0,
+    activeColor: 0,
+    note: "",
+  };
+  await practice.addInitScript(() =>
+    localStorage.setItem("barva:practice", "demo"),
+  );
+  await practice.route("**/api", (route) => route.fulfill({ json: demo }));
+  await practice.goto(new URL("/?room=practice", page.url()).href);
+  await practice.locator(".turn-wheel").waitFor();
+  const first = practice.locator(".hand button").first();
+  const pile = practice.locator(".table > .card");
+  const move = practice.waitForRequest(
+    (r) => r.url().endsWith("/api") && r.postDataJSON().action === "move",
+    { timeout: 5000 },
+  );
+  await first.dragTo(pile);
+  assert.deepEqual((await move).postDataJSON().ids, [7]);
+  assert.equal(await practice.locator(".drag-card").count(), 0);
   console.log(
     "Browser passed: invite, eight seats, reload, theme, viewport sizes and turn sync",
   );

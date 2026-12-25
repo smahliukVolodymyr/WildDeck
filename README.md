@@ -13,6 +13,10 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000), choose a nickname and avatar, and create a room. Add a bot for a solo game. To test two players on one device, open the invitation in a separate browser profile. Tabs in the same profile share the room token.
 
+## Watch a live demo
+
+With the local game running on port 3000, run `npm run demo` in another terminal. Two isolated Chrome windows show automated players alongside two server bots. Rematches start automatically. Close either demo window to stop both. Set GAME_URL for another localhost port.
+
 ## Room settings
 
 Each player starts with seven cards, including on rematches. Choose **Classic** to disable all three options, **Advanced** to enable them, or **Custom** to set them independently.
@@ -42,6 +46,10 @@ For a production build, run `npm run build` followed by `npm start`. For Docker,
 ### Search and sharing
 
 Set `SITE_URL` to the public HTTPS origin before building. The site falls back to the Netlify `URL` variable. The canonical URL and sitemap use that origin. Invitation pages request no indexing. The server renders game metadata and a social preview image.
+
+### Render Free
+
+Import `render.yaml` as a Blueprint for one free Docker web service. Render assigns a public subdomain. Use the generated HTTPS address when creating rooms. This configuration stores live rooms in memory. Sleep, restart and redeployment end all active games. No account database or match history is required. Automatic deployment is disabled.
 
 ### Netlify
 

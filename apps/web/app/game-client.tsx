@@ -15,6 +15,8 @@ import {
   settings,
 } from "./components/rule-settings";
 import { PlayerRoster } from "./components/player-roster";
+import { TurnWheel } from "./components/turn-wheel";
+import { useCardMotion } from "./components/use-card-motion";
 import { RulesModal } from "./components/rules-modal";
 import { rank, color, wild } from "@barva/game/cards";
 import type { Room } from "@barva/game";
@@ -61,7 +63,8 @@ export default function Home() {
     last = useRef(-1),
     seq = useRef(0);
   const polling = useRef(false);
-  async function send(action: string, code = id) {
+  const motion = useCardMotion(s);
+  async function send(action: string, code = id, cards = ids) {
     const poll = action === "poll";
     if (busy.current || (poll && polling.current)) return;
     if (poll) polling.current = true;
@@ -80,7 +83,7 @@ export default function Home() {
             avatar,
             ...(action === "create" ? options : {}),
             rev: s?.rev,
-            ids: action === "moveEmpty" ? [] : ids,
+            ids: action === "moveEmpty" ? [] : cards,
             chosenColor: action === "move" ? chosenColor : undefined,
             call,
           }),
@@ -94,6 +97,7 @@ export default function Home() {
       }
       if (!poll || last.current !== data.rev || error === "offline") msg("");
       if (last.current !== data.rev) {
+        motion.capture();
         pick([]);
         chooseColor(undefined);
         say(false);
@@ -223,7 +227,7 @@ export default function Home() {
           </section>
         </main>
       ) : (
-        <article className={playing ? "board" : undefined}>
+        <article ref={motion.board} className={playing ? "board" : undefined}>
           <div className="room-meta">
             <RuleSummary state={s} t={t} />
           </div>
@@ -299,7 +303,8 @@ export default function Home() {
                   )}
                   <small>{t.draw}</small>
                 </button>
-                <Card c={s.top} activeColor={s.activeColor} key={s.rev} />
+                <TurnWheel state={s} english={english} />
+                <Card c={s.top} activeColor={s.activeColor} key={s.top} />
               </div>
               <p role="status">
                 {s.pending > 0 && mine
@@ -320,11 +325,36 @@ export default function Home() {
                   return (
                     <button
                       key={c}
+                      data-card={c}
+                      onPointerDown={(event) =>
+                        motion.begin(event, () => {
+                          const group = selected
+                            ? ids
+                            : ids.length && canCombine(ids[0], s)
+                              ? [...ids, c]
+                              : [c];
+                          pick(group);
+                          if (!selected) chooseColor(undefined);
+                          if (
+                            (wild(c) &&
+                              (!selected || chosenColor === undefined)) ||
+                            (s.hand.length - group.length === 1 && !call)
+                          ) {
+                            motion.dropPoint.current = undefined;
+                            return;
+                          }
+                          void send("move", id, group);
+                        })
+                      }
                       aria-label={cardLabel(c)}
                       aria-pressed={selected}
                       disabled={!mine || (!ok && !selected)}
                       className={selected ? "selected" : ""}
-                      onClick={() => {
+                      onClick={(event) => {
+                        if (event.detail && motion.suppress.current) {
+                          motion.suppress.current = false;
+                          return;
+                        }
                         chooseColor(undefined);
                         pick(
                           selected

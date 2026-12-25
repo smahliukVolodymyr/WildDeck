@@ -2,7 +2,7 @@
   "name": "@barva/web",
   "private": true,
   "scripts": {
-    "test": "tsx --test game.test.ts",
+    "test": "tsx --test game.test.ts turns.test.ts storage.test.ts",
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start"

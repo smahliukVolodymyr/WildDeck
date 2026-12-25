@@ -60,7 +60,7 @@
     "Зміна кольору",
   ],
   instructions: [
-    "У кожного 7 карт. Перемагає той, хто першим скине всі. Зістав колір (значок) або значення з верхньою картою. Обери карту й натисни «Зіграти».",
+    "У кожного 7 карт. Перемагає той, хто першим скине всі. Зістав колір (значок) або значення з верхньою картою. Перетягни карту на верхню або вибери її й натисни «Зіграти». Перед останньою картою та для вибору кольору підтвердь хід кнопкою.",
     "Класика — одна карта за хід, добір однієї, без накопичення штрафів. Розширений режим вмикає всі три додаткові правила. У власному режимі налаштуй кожне окремо.",
     "«Однакові разом» дозволяє додати карти того ж значення будь-якого кольору. Остання задає колір, ефект діє один раз. Повторне натискання знімає карту й усі наступні.",
     "Замість ходу натисни «Взяти». За правилом «До збігу» береш карти до першого збігу або вичерпання запасу. Через 30 с автоматично береш одну й передаєш хід.",
@@ -121,7 +121,7 @@ const en: typeof uk = {
   chooseColor: "Choose color",
   specials: ["Reverse", "Skip", "Swap", "Draw two", "Draw four", "Wild"],
   instructions: [
-    "Each player starts with 7 cards. The first to empty their hand wins. Match the color (shape) or rank of the top card. Select a card and tap Play.",
+    "Each player starts with 7 cards. The first to empty their hand wins. Match the color (shape) or rank of the top card. Drag a card onto the discard pile or select it and tap Play. Confirm with Play when choosing a color or leaving one card.",
     "Classic lets you play or draw one card per turn with no penalty stacking. Advanced turns on all three extra rules. Custom lets you choose each rule independently.",
     "Matching ranks lets you play more cards of the same rank in any color. The last card sets the color and the effect applies once. Tap a selected card again to deselect it and all later picks.",
     "Tap Draw instead of playing. With Until a match enabled, draw until a card fits or the deck runs out. After 30 seconds, you automatically draw one card and pass.",

@@ -32,6 +32,7 @@ try {
       note: "",
     };
     const moves = [];
+    const colors = [];
     await page.addInitScript(() =>
       localStorage.setItem("wild-deck:test", "test"),
     );
@@ -39,10 +40,21 @@ try {
       const body = route.request().postDataJSON();
       if (body.action === "move") {
         moves.push(body.ids);
+        if (body.ids[0] === 11) {
+          state.choosingColor = true;
+          state.colorCount = body.ids.length;
+          state.top = body.ids.at(-1);
+          state.hand = state.hand.filter((c) => !body.ids.includes(c));
+        }
         if (moves.length === 2) {
           state.top = body.ids[0];
           state.hand = state.hand.slice(1);
         }
+        state.rev++;
+      }
+      if (body.action === "color") {
+        colors.push(body.chosenColor);
+        state.choosingColor = false;
         state.rev++;
       }
       await route.fulfill({ json: state });
@@ -101,6 +113,35 @@ try {
         ),
     );
     await page.locator(".drag-card").first().waitFor({ state: "detached" });
+
+    state.hand = [11, 23, 35, 47, 1, 2];
+    state.rev++;
+    await page.reload();
+    const picker = page.locator(".color-picker");
+    for (const card of [11, 23, 35, 47]) {
+      const el = page.locator("[data-card='" + card + "']");
+      await el.evaluate((e) => e.scrollIntoView({ inline: "center" }));
+      await tap(el);
+      assert.equal(await el.getAttribute("aria-pressed"), "true");
+      assert.equal(await picker.count(), 0);
+    }
+    await tap(page.locator(".actions .primary"));
+    await picker.waitFor();
+    assert.deepEqual(moves.at(-1), [11, 23, 35, 47]);
+    await page.reload();
+    await tap(page.locator("[data-color='2']"));
+    await picker.waitFor({ state: "detached" });
+    assert.deepEqual(colors, [2]);
+    state.hand = [11, 1, 2];
+    state.rev++;
+    await page.reload();
+    const wild = page.locator("[data-card='11']");
+    if (touch) {
+      await wild.tap();
+      await wild.tap();
+    } else await wild.dblclick();
+    await picker.waitFor();
+    assert.deepEqual(moves.at(-1), [11]);
     console.log("Guide and controls passed", touch ? "touch" : "mouse");
   }
 } finally {

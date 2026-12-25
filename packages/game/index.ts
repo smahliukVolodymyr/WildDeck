@@ -96,6 +96,7 @@ export class Room {
     return true;
   }
   private wildColor = 0;
+  private colorChoice: { count: number; called: boolean } | null = null;
   note = "";
   seen = Date.now();
   get top() {
@@ -118,9 +119,7 @@ export class Room {
       wild(c) || color(c) === this.activeColor || rank(c) === rank(this.top)
     );
   }
-  canCombine(c: number) {
-    return this.combo && !wild(c) && !(this.stacking && penalty(rank(c)));
-  }
+
   add(p: Player) {
     if (this.phase != "lobby" || this.p.length >= 8)
       throw new GameError("Кімната заповнена або гра вже триває");
@@ -144,6 +143,7 @@ export class Room {
     this.pending = 0;
     this.clearCall();
     this.wildColor = 0;
+    this.colorChoice = null;
     this.p.forEach((x) => (x.hand = this.deck.splice(-initialHandSize)));
     this.turn = 0;
     this.dir = 1;
@@ -171,7 +171,8 @@ export class Room {
     chosenColor?: number,
   ) {
     const p = this.current;
-    if (!Array.isArray(ids)) throw new GameError("Помилка ходу");
+    if (this.colorChoice || !Array.isArray(ids))
+      throw new GameError("Помилка ходу");
     if (!ids.length) {
       this.clearCall();
       let n = 0;
@@ -197,20 +198,14 @@ export class Room {
     } else {
       const r = rank(ids[0]);
       if (
-        (ids.length > 1 && !this.canCombine(ids[0])) ||
+        (ids.length > 1 && !this.combo) ||
         new Set(ids).size !== ids.length ||
         !this.fits(ids[0]) ||
         ids.some((c) => !p.hand.includes(c) || rank(c) !== r)
       )
         throw new GameError("Перевір вибрані карти");
-      if (wild(ids[0])) {
-        if (
-          chosenColor === undefined ||
-          !Number.isInteger(chosenColor) ||
-          chosenColor < 0 ||
-          chosenColor >= colors
-        )
-          throw new GameError("Обери колір");
+      if (wild(ids[0]) && chosenColor !== undefined) {
+        this.validateColor(chosenColor);
         this.wildColor = chosenColor;
       }
       this.clearCall();
@@ -241,26 +236,54 @@ export class Room {
         this.rev++;
         return;
       }
-      if (p.hand.length === 1) {
-        if (call) this.note += " • Фініш!";
-        else this.openCall(p, t);
+      if (wild(ids[0]) && chosenColor === undefined) {
+        // The discard is committed. Only its owner can complete the turn.
+        this.end = Math.max(this.end, t + 5000);
+        this.colorChoice = { count: ids.length, called: call };
+        this.rev++;
+        return;
       }
-      if (r === 7) this.dir *= -1;
-      if (r === 9) {
-        const pass = this.p.map(
-          (x) => x.hand.splice(randomInt(x.hand.length), 1)[0],
-        );
-        this.p.forEach((x, i) =>
-          x.hand.push(pass[(i - this.dir + this.p.length) % this.p.length]),
-        );
-      }
-      const amount = penalty(r);
-      if (amount && this.stacking) {
-        this.pending += amount;
-      } else if (r === 8 || amount) {
-        this.turn = this.next();
-        if (amount) this.drawPenalty(this.current, amount);
-      }
+      this.finishPlay(r, ids.length, call, t);
+      return;
+    }
+    this.turn = this.next();
+    this.timer(t);
+  }
+  private validateColor(value: number) {
+    if (!Number.isInteger(value) || value < 0 || value >= colors)
+      throw new GameError("Обери колір");
+  }
+  chooseColor(value: number, t: number, call = false) {
+    if (!this.colorChoice) throw new GameError("Помилка ходу");
+    this.validateColor(value);
+    const { count, called } = this.colorChoice;
+    this.colorChoice = null;
+    this.wildColor = value;
+    this.finishPlay(rank(this.top), count, called || call, t);
+  }
+  private finishPlay(r: number, count: number, call: boolean, t: number) {
+    const p = this.current;
+    if (p.hand.length === 1) {
+      if (call) this.note += " • Фініш!";
+      else this.openCall(p, t);
+    }
+    if (r === 7 && count % 2) this.dir *= -1;
+    for (let i = 0; r === 9 && i < count; i++) {
+      const pass = this.p.map(
+        (x) => x.hand.splice(randomInt(x.hand.length), 1)[0],
+      );
+      this.p.forEach((x, i) =>
+        x.hand.push(pass[(i - this.dir + this.p.length) % this.p.length]),
+      );
+    }
+    const amount = penalty(r) * count;
+    if (amount && this.stacking) {
+      this.pending += amount;
+    } else if (r === 8) {
+      for (let i = 0; i < count; i++) this.turn = this.next();
+    } else if (amount) {
+      this.turn = this.next();
+      this.drawPenalty(this.current, amount);
     }
     this.turn = this.next();
     this.timer(t);
@@ -276,6 +299,10 @@ export class Room {
         );
       }
       if (now < this.end) break;
+      if (this.colorChoice) {
+        this.chooseColor(preferredColor(this.current.hand), this.end);
+        continue;
+      }
       const p = this.current,
         c = p.hand.find((x) => this.fits(x));
       const ids =
@@ -283,7 +310,7 @@ export class Room {
           ? []
           : [
               c,
-              ...(this.canCombine(c)
+              ...(this.combo
                 ? p.hand.filter((x) => x !== c && rank(x) === rank(c))
                 : []),
             ];
@@ -303,6 +330,9 @@ export class Room {
       drawUntil: this.drawUntil ?? this.combo,
       stacking: this.stacking,
       pending: this.pending,
+      choosingColor: this.colorChoice !== null,
+      colorCount: this.colorChoice?.count ?? 0,
+      calledBeforeColor: !!this.colorChoice?.called,
       callSeat: this.callSeat,
       activeColor: this.activeColor,
       top: this.top,

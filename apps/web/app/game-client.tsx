@@ -28,8 +28,6 @@ import { Logo } from "./logo";
 import { translate } from "./messages";
 import { ui, avatarNames } from "./i18n";
 type State = ReturnType<Room["view"]> & { key: string; id: string };
-const canCombine = (card: number, state: State) =>
-  state.combo && !wild(card) && !(state.stacking && rank(card) === 10);
 export default function Home() {
   const [english, setEnglish] = useState(false);
   const language = english ? "en" : "uk";
@@ -57,7 +55,6 @@ export default function Home() {
     [options, setOptions] = useState(settings(false)),
     [error, msg] = useState(""),
     [ids, pick] = useState<number[]>([]),
-    [chosenColor, chooseColor] = useState<number>(),
     [call, say] = useState(false),
     [copied, copy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null),
@@ -65,10 +62,19 @@ export default function Home() {
     last = useRef(-1),
     seq = useRef(0);
   const polling = useRef(false);
-  const lastTap = useRef<{ card: number; time: number } | null>(null);
+  const lastTap = useRef<{
+    card: number;
+    time: number;
+    group: number[];
+  } | null>(null);
   const motion = useCardMotion(s);
   const handRef = useHandLayout(s?.phase === "play" ? s.hand.length : 0);
-  async function send(action: string, code = id, cards = ids) {
+  async function send(
+    action: string,
+    code = id,
+    cards = ids,
+    chosenColor?: number,
+  ) {
     const poll = action === "poll";
     if (busy.current || (poll && polling.current)) return;
     if (poll) polling.current = true;
@@ -88,7 +94,7 @@ export default function Home() {
             ...(action === "create" ? options : {}),
             rev: s?.rev,
             ids: action === "moveEmpty" ? [] : cards,
-            chosenColor: action === "move" ? chosenColor : undefined,
+            chosenColor,
             call,
           }),
           signal: AbortSignal.timeout(7000),
@@ -104,8 +110,7 @@ export default function Home() {
         motion.capture();
         lastTap.current = null;
         pick([]);
-        chooseColor(undefined);
-        say(false);
+        say(data.me === data.turn && !!data.calledBeforeColor);
         last.current = data.rev;
       }
       if (action === "create") history.replaceState({}, "", "?room=" + data.id);
@@ -159,11 +164,14 @@ export default function Home() {
   const mine = s?.turn === s?.me,
     host = s?.me === 0,
     playing = s?.phase === "play",
-    choosing = ids.length > 0 && wild(ids[0]);
+    choosing = mine && !!s?.choosingColor;
   const openSeat = s?.callSeat;
   const selfCall = openSeat != null && openSeat === s?.me;
   const canDeclare =
-    mine && ids.length > 0 && s?.hand.length === ids.length + 1;
+    mine &&
+    (choosing
+      ? s?.hand.length === 1
+      : ids.length > 0 && s?.hand.length === ids.length + 1);
   const catching = !selfCall && !canDeclare && (!mine || openSeat != null);
   return (
     <>
@@ -315,7 +323,7 @@ export default function Home() {
               <div className="table">
                 <button
                   className="back"
-                  disabled={!mine}
+                  disabled={!mine || s.choosingColor}
                   onClick={() => {
                     pick([]);
                     send("moveEmpty");
@@ -329,21 +337,37 @@ export default function Home() {
                   <small>{t.draw}</small>
                 </button>
                 <TurnWheel state={s} english={english} />
-                <Card c={s.top} activeColor={s.activeColor} key={s.top} />
+                <Card
+                  c={s.top}
+                  activeColor={s.choosingColor ? undefined : s.activeColor}
+                  key={s.top}
+                />
               </div>
               <p role="status">
-                {openSeat != null
-                  ? selfCall
-                    ? t.claimCall
-                    : t.missedCall(playerName(s.players[openSeat]))
-                  : s.pending > 0 && mine
-                    ? t.pending(
-                        s.stacking === "escalating" && rank(s.top) === 10
-                          ? t.eitherPenalty
-                          : symbols[rank(s.top)],
-                        s.pending,
-                      )
-                    : translate(s.note, english)}
+                {s.choosingColor ? (
+                  <>
+                    {choosing
+                      ? t.chooseColor
+                      : t.choosing(playerName(s.players[s.turn]))}
+                    {s.colorCount > 1 &&
+                      ` · ${symbols[rank(s.top)]} × ${s.colorCount}`}
+                  </>
+                ) : openSeat != null ? (
+                  selfCall ? (
+                    t.claimCall
+                  ) : (
+                    t.missedCall(playerName(s.players[openSeat]))
+                  )
+                ) : s.pending > 0 && mine ? (
+                  t.pending(
+                    s.stacking === "escalating" && rank(s.top) === 10
+                      ? t.eitherPenalty
+                      : symbols[rank(s.top)],
+                    s.pending,
+                  )
+                ) : (
+                  translate(s.note, english)
+                )}
               </p>
               <div
                 className="hand"
@@ -355,30 +379,22 @@ export default function Home() {
                 {s.hand.map((c) => {
                   const selected = ids.includes(c),
                     ok =
-                      s.pending > 0
-                        ? canStack(c, s.top, s.stacking)
-                        : ids.length && canCombine(ids[0], s)
-                          ? rank(ids[0]) === rank(c)
+                      ids.length && s.combo
+                        ? rank(ids[0]) === rank(c)
+                        : s.pending > 0
+                          ? canStack(c, s.top, s.stacking)
                           : wild(c) ||
                             rank(c) === rank(s.top) ||
                             color(c) === s.activeColor;
-                  const submitGroup = () => {
+                  const group = selected
+                    ? ids
+                    : ids.length && s.combo
+                      ? [...ids, c]
+                      : [c];
+                  const submitGroup = (cards = group) => {
                     lastTap.current = null;
-                    const group = selected
-                      ? ids
-                      : ids.length && canCombine(ids[0], s)
-                        ? [...ids, c]
-                        : [c];
-                    pick(group);
-                    if (!selected) chooseColor(undefined);
-                    if (
-                      (wild(c) && (!selected || chosenColor === undefined)) ||
-                      (s.hand.length - group.length === 1 && !call)
-                    ) {
-                      motion.dropPoint.current = undefined;
-                      return;
-                    }
-                    void send("move", id, group);
+                    pick(cards);
+                    void send("move", id, cards);
                   };
                   return (
                     <button
@@ -389,7 +405,7 @@ export default function Home() {
                       }
                       aria-label={cardLabel(c)}
                       aria-pressed={selected}
-                      disabled={!mine || (!ok && !selected)}
+                      disabled={!mine || s.choosingColor || (!ok && !selected)}
                       className={selected ? "selected" : ""}
                       onClick={(event) => {
                         if (event.detail && motion.suppress.current) {
@@ -407,24 +423,24 @@ export default function Home() {
                           lastTap.current?.card === c &&
                           now - lastTap.current.time < 360
                         ) {
-                          submitGroup();
+                          submitGroup(lastTap.current.group);
                           return;
                         }
-                        lastTap.current =
-                          quick && !selected ? { card: c, time: now } : null;
+                        lastTap.current = quick
+                          ? { card: c, time: now, group }
+                          : null;
                         say(false);
-                        chooseColor(undefined);
                         pick(
                           selected
                             ? ids.slice(0, ids.indexOf(c))
-                            : ids.length && canCombine(ids[0], s)
+                            : ids.length && s.combo
                               ? [...ids, c]
                               : [c],
                         );
                       }}
                     >
                       <Card c={c} />
-                      {selected && canCombine(c, s) && (
+                      {selected && s.combo && (
                         <span className="absolute -top-3 -right-1 z-10 size-6 rounded-full bg-action text-print text-sm leading-6">
                           {ids.indexOf(c) + 1}
                         </span>
@@ -439,15 +455,14 @@ export default function Home() {
                   aria-label={t.chooseColor}
                   className="color-picker"
                 >
-                  <strong>{t.chooseColor}</strong>
                   {marks.map((mark, i) => (
                     <button
                       key={mark}
                       className={"c" + i}
                       data-color={i}
                       aria-label={t.colors[i]}
-                      aria-pressed={chosenColor === i}
-                      onClick={() => chooseColor(i)}
+                      title={t.colors[i]}
+                      onClick={() => void send("color", id, [], i)}
                     >
                       {mark}
                     </button>
@@ -463,7 +478,9 @@ export default function Home() {
                         ? "on"
                         : ""
                   }
-                  disabled={openSeat == null && !canDeclare}
+                  disabled={
+                    s.calledBeforeColor || (openSeat == null && !canDeclare)
+                  }
                   onClick={() => {
                     if (selfCall) void send("declare");
                     else if (canDeclare) say(!call);
@@ -472,17 +489,15 @@ export default function Home() {
                 >
                   {catching ? t.catchCall : t.last} {call ? "✓" : ""}
                 </button>
-                <button
-                  className="primary"
-                  disabled={
-                    !mine ||
-                    !ids.length ||
-                    (choosing && chosenColor === undefined)
-                  }
-                  onClick={() => send("move")}
-                >
-                  {t.play} {ids.length || ""}
-                </button>
+                {!choosing && (
+                  <button
+                    className="primary"
+                    disabled={!mine || !ids.length}
+                    onClick={() => send("move")}
+                  >
+                    {t.play} {ids.length || ""}
+                  </button>
+                )}
               </div>
             </>
           ) : (

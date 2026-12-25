@@ -102,7 +102,7 @@ test("after reverse, draw-until ends at a match and a timeout still draws only o
   assert.equal(room.dir, -1);
 });
 
-test("a bot plays a single wild and chooses its most common remaining color", () => {
+test("a bot plays matching wilds and chooses its most common remaining color", () => {
   const room = deal(
     [
       [144, 145, 38, 39, 12],
@@ -112,9 +112,9 @@ test("a bot plays a single wild and chooses its most common remaining color", ()
   );
   room.combo = true;
   room.tick(room.end);
-  assert.equal(room.top, 144);
+  assert.equal(room.top, 145);
   assert.equal(room.activeColor, 3);
-  assert.deepEqual(room.p[0].hand, [145, 38, 39, 12]);
+  assert.deepEqual(room.p[0].hand, [38, 39, 12]);
   assert.equal(room.turn, 1);
   assert.ok(room.fits(37));
   assert.ok(!room.fits(13));

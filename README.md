@@ -28,11 +28,11 @@ With the local game running on port 3000, run `npm run demo` in another terminal
 
 Each player starts with seven cards, including on rematches. Choose **Classic** to disable all three options, **Advanced** to enable them, or **Custom** to set them independently.
 
-- **Multiple cards** lets you play cards of the same rank together. The final card sets the color. Play colorless cards individually.
+- **Multiple cards** lets you play cards of the same rank together. The final card sets the color. Each card applies its effect. Skips wrap around the table, each exchange passes another random card, and pairs of reverses cancel out.
 - **Draw until a match** keeps drawing until the first playable card or an empty reserve. Otherwise, draw one to pass.
-- **Penalty stacking** is an optional house rule for any combination. Same rank lets you play +2 on +2 or +4 on +4. Escalating also allows +4 on +2. After a +4, only +4 can follow. Play one penalty card at a time. Drawing or timing out collects the accumulated penalty and passes the turn. With stacking disabled, the next player immediately draws and skips a turn.
+- **Penalty stacking** is an optional house rule for any combination. Same rank lets you play +2 on +2 or +4 on +4. Escalating also allows +4 on +2, never +2 on +4. Compare the last card, regardless of the total. Four +2 cards make +8, four +4 cards make +16. Drawing or timing out collects the accumulated penalty and passes the turn. With stacking disabled, the next player immediately draws and skips a turn.
 
-A +2 has a fixed color. Both +4 and the color-change card let you choose the next color before confirming your move. Only +4 adds a penalty. Call **Last!** before playing down to one card or immediately afterward. Until the next valid move, an opponent can press **Catch!** to make the player draw two cards. The first response accepted by the server wins. An unchallenged player receives no penalty. Bots can miss calls and respond with a randomized delay. The full rules are available in the game.
+A +2 has a fixed color. Both +4 and the color-change card let you choose the next color once after discarding. If you time out, the game picks your most common remaining color. Only +4 adds a penalty. Call **Last!** before playing down to one card or immediately afterward. Until the next valid move, an opponent can press **Catch!** to make the player draw two cards. The first response accepted by the server wins. An unchallenged player receives no penalty. Bots can miss calls and respond with a randomized delay. The full rules are available in the game.
 
 ## Architecture
 

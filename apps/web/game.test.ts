@@ -194,7 +194,7 @@ for (const [card, amount] of [
     () => {
       const r = table();
       r.stacking = true;
-      r.combo = true;
+      r.combo = false;
       r.p[0].hand = [card, card + 12, 2];
       r.p[1].hand = [card + 12, 21 - card, 5];
       assert.throws(() => r.move([card, card + 12], false, 1));
@@ -270,7 +270,7 @@ for (const wild of [11, 144]) {
     () => {
       const r = table();
       r.current.hand = [wild, 3, 4];
-      for (const invalid of [undefined, -1, 4, 1.5]) {
+      for (const invalid of [-1, 4, 1.5]) {
         const before = JSON.stringify(r);
         assert.throws(() => r.move([wild], false, 1, false, invalid));
         assert.equal(JSON.stringify(r), before);
@@ -366,4 +366,71 @@ test("bot upgrades a pending two to a four in escalating mode", () => {
   r.tick(r.end);
   assert.equal(r.pending, 6);
   assert.equal(r.activeColor, 1);
+});
+
+test("four wild penalties commit once and reject a +2 reply after restore", () => {
+  const r = table();
+  r.combo = true;
+  r.stacking = "escalating";
+  r.current.hand = [11, 23, 35, 47, 2, 3];
+  r.p[1].hand = [10, 4, 5];
+  r.move([11, 23, 35, 47], false, 1);
+  const restored = Object.assign(new Room(), JSON.parse(JSON.stringify(r)));
+  assert.equal(restored.turn, 0);
+  assert.equal(restored.top, 47);
+  assert.equal(restored.view(restored.current).colorCount, 4);
+  assert.throws(() => restored.move([], false, 2));
+  assert.throws(() => restored.chooseColor(4, 2));
+  restored.chooseColor(3, 3);
+  assert.equal(restored.pending, 16);
+  assert.throws(() => restored.chooseColor(2, 4));
+  assert.throws(() => restored.move([10], false, 5));
+  assert.equal(restored.pending, 16);
+  restored.move([], false, 6);
+  assert.equal(restored.p[1].hand.length, 19);
+});
+test("a timed out color choice resolves all four penalties immediately without stacking", () => {
+  const r = table();
+  r.combo = true;
+  r.current.hand = [11, 23, 35, 47, 25, 26];
+  r.move([11, 23, 35, 47], false, 1);
+  r.tick(r.end);
+  assert.equal(r.activeColor, 2);
+  assert.equal(r.p[1].hand.length, 23);
+  assert.equal(r.turn, 2);
+});
+for (const [cards, turn, dir] of [
+  [[8, 20, 32], 1, 1],
+  [[7, 19], 1, 1],
+  [[7, 19, 31], 2, -1],
+] as const) {
+  test("repeat each special effect " + cards, () => {
+    const r = table();
+    r.combo = true;
+    r.current.hand = [...cards, 1, 2];
+    r.move([...cards], false, 1);
+    assert.equal(r.turn, turn);
+    assert.equal(r.dir, dir);
+  });
+}
+test("pairs of +2 add four even in same-rank stacking", () => {
+  const r = table();
+  r.combo = true;
+  r.stacking = true;
+  r.current.hand = [10, 22, 1, 2];
+  r.move([10, 22], false, 1);
+  assert.equal(r.pending, 4);
+});
+
+test("four twos allow an upgrade based on the last card", () => {
+  const r = table();
+  r.combo = true;
+  r.stacking = "escalating";
+  r.current.hand = [10, 22, 34, 46, 1, 2];
+  r.p[1].hand = [11, 5, 6];
+  r.move([10, 22, 34, 46], false, 1);
+  assert.equal(r.pending, 8);
+  r.move([11], false, 2, false, 0);
+  assert.equal(r.pending, 12);
+  assert.equal(r.fits(10), false);
 });

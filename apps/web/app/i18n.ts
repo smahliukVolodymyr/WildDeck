@@ -55,6 +55,7 @@
   rematch: "Реванш",
   how: "Як грати",
   colors: ["Коралова", "Блакитна", "Жовта", "М’ятна"],
+  choosing: (name: string) => name + " обирає колір",
   chooseColor: "Обери колір",
   specials: [
     "Розворот",
@@ -68,7 +69,7 @@
   basics: [
     [
       "Мета гри",
-      "У кожного 7 карт. Щоб перемогти, першим позбудься всіх карт.",
+      "У кожного 7 карт. Щоб перемогти, першим позбудься всіх карт. Кубок позначає переможця партії.",
     ],
     [
       "Як зробити хід",
@@ -92,18 +93,18 @@
     "Наступний гравець пропускає хід.",
     "Кожен передає випадкову карту наступному за напрямком гри.",
     "Наступний гравець бере дві карти й пропускає хід, якщо не переводить штраф.",
-    "Вибери колір і натисни «Зіграти». Наступний бере чотири й пропускає хід, якщо не переводить штраф.",
-    "Вибери наступний колір і натисни «Зіграти». Без штрафу.",
+    "Після скидання обери колір один раз. Чотири +4 разом дають +16.",
+    "Після скидання обери наступний колір. Без штрафу.",
   ],
   variants: [
     ["Класика", "Одна карта за хід, добір однієї, без накопичення штрафів."],
     [
       "Розширений і власний",
-      "Розширений вмикає всі три опції нижче. У власному вибери їх окремо.",
+      "Розширений дозволяє групи, добір до збігу й переведення однакових штрафів. У власному можна також увімкнути переведення зі збільшенням.",
     ],
     [
       "Однакові разом",
-      "Можна скинути кілька карт одного значення. Остання визначає колір, ефект діє один раз. Безколірні карти грають по одній.",
+      "Скидай карти одного значення разом. Кожна діє окремо. Три пропуски блокують три ходи по колу, навіть твій. Два розвороти зберігають напрямок. Колір задає остання карта або твій вибір.",
     ],
     [
       "До збігу",
@@ -111,11 +112,11 @@
     ],
     [
       "Накопичення штрафів",
-      "Відповідай однією +2 на +2 або +4 на +4, щоб передати суму далі. Якщо береш карти, добери весь штраф і пропусти хід.",
+      "Відповідай +2 на +2 або +4 на +4, щоб передати суму далі. Якщо береш карти, добери весь штраф і пропусти хід.",
     ],
     [
       "Зі збільшенням",
-      "На +2 можна зіграти +2 або +4. Після +4 дозволена лише +4. Наприклад, +2, +4 і +4 дають штраф у 10 карт.",
+      "На +2 можна відповісти +2 або +4, на +4 лише +4. Важлива остання карта, а не сума. Чотири +2 дають +8, а відповідь +4 піднімає штраф до +12.",
     ],
   ],
 };
@@ -172,11 +173,15 @@ const en: typeof uk = {
   rematch: "Rematch",
   how: "How to play",
   colors: ["Coral", "Blue", "Yellow", "Mint"],
+  choosing: (name: string) => name + " is choosing a color",
   chooseColor: "Choose color",
   specials: ["Reverse", "Skip", "Swap", "Draw two", "Draw four", "Wild"],
   sections: ["Basics", "Cards", "Modes"],
   basics: [
-    ["Goal", "Everyone starts with seven cards. Empty your hand first to win."],
+    [
+      "Goal",
+      "Everyone starts with seven cards. Empty your hand first to win the round. The trophy marks the winner.",
+    ],
     [
       "Take a turn",
       "Match the color (shape) or rank of the top card. Tap once to select. Double-tap or drag onto the pile to play.",
@@ -199,18 +204,18 @@ const en: typeof uk = {
     "The next player loses a turn.",
     "Everyone passes a random card to the next player.",
     "The next player draws two and loses a turn unless they stack.",
-    "Choose a color and tap Play. The next player draws four and loses a turn unless they stack.",
-    "Choose the next color and tap Play. No penalty.",
+    "Choose a color once after discarding. Four +4 cards together make +16.",
+    "Choose the next color after discarding. No penalty.",
   ],
   variants: [
     ["Classic", "Play or draw one card. Penalties do not stack."],
     [
       "Advanced and Custom",
-      "Advanced enables all three options below. Custom lets you choose each one.",
+      "Advanced enables groups, drawing until a match and same-rank stacking. Custom also offers escalating penalties.",
     ],
     [
       "Matching ranks",
-      "Play cards of the same rank together. The last sets the color. Apply the effect once. Play colorless cards individually.",
+      "Play matching ranks together. Each effect counts. Three skips block three turns, even your own. Two reverses cancel out. The last card or your choice sets the color.",
     ],
     [
       "Until a match",
@@ -218,11 +223,11 @@ const en: typeof uk = {
     ],
     [
       "Stacking",
-      "Play a single +2 on +2 or +4 on +4 to pass the total along. Draw the full penalty and skip your turn if you cannot respond.",
+      "Play +2 on +2 or +4 on +4 to pass the total along. Draw the full penalty and skip your turn if you cannot respond.",
     ],
     [
       "Escalating",
-      "Play +2 or +4 on +2. After +4, only +4 is allowed. For example, +2, +4 and +4 add up to ten cards.",
+      "Play +2 or +4 on +2, but only +4 on +4. Match the last card, regardless of the total. Four +2 cards make +8. A +4 reply raises it to +12.",
     ],
   ],
 };

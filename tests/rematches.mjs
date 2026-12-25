@@ -66,9 +66,7 @@ for (let game = 1; game <= 5; game++) {
     const ids =
       c === undefined
         ? []
-        : rank(c) >= 10
-          ? [c]
-          : [c, ...p.hand.filter((x) => x !== c && rank(x) === rank(c))];
+        : [c, ...p.hand.filter((x) => x !== c && rank(x) === rank(c))];
     state = await api({
       action: "move",
       id,
@@ -76,9 +74,23 @@ for (let game = 1; game <= 5; game++) {
       rev: p.rev,
       ids,
       call: true,
-      chosenColor: moves % 4,
     });
     assert.equal(state.rev, p.rev + 1);
+    if (state.choosingColor) {
+      assert.equal(state.turn, p.turn);
+      assert.equal(state.colorCount, ids.length);
+      const choice = {
+        action: "color",
+        id,
+        rev: state.rev,
+        chosenColor: moves % 4,
+      };
+      const outsider = await api({ ...choice, key: keys[(p.turn + 1) % 8] });
+      assert.equal(outsider.rev, state.rev);
+      state = await api({ ...choice, key: p.key });
+      assert.equal(state.rev, p.rev + 2);
+      assert.equal(state.activeColor, choice.chosenColor);
+    }
     moves++;
   }
   assert.equal(state.phase, "win");

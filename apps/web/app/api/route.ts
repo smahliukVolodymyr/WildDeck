@@ -46,6 +46,13 @@ export async function POST(req: Request) {
     r.tick(now);
     if (action === "declare" || action === "catch")
       r.respondCall(p, action, rev);
+    if (
+      action === "color" &&
+      r.phase === "play" &&
+      p === r.current &&
+      rev === r.rev
+    )
+      r.chooseColor(chosenColor, now, call === true);
     if (p === r.p[0]) {
       if (action === "bot") {
         const i = r.p.length;

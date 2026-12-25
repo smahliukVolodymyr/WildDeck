@@ -63,6 +63,7 @@ export default function Home() {
     last = useRef(-1),
     seq = useRef(0);
   const polling = useRef(false);
+  const lastTap = useRef<{ card: number; time: number } | null>(null);
   const motion = useCardMotion(s);
   async function send(action: string, code = id, cards = ids) {
     const poll = action === "poll";
@@ -98,6 +99,7 @@ export default function Home() {
       if (!poll || last.current !== data.rev || error === "offline") msg("");
       if (last.current !== data.rev) {
         motion.capture();
+        lastTap.current = null;
         pick([]);
         chooseColor(undefined);
         say(false);
@@ -322,29 +324,30 @@ export default function Home() {
                           : wild(c) ||
                             rank(c) === rank(s.top) ||
                             color(c) === s.activeColor;
+                  const submitGroup = () => {
+                    lastTap.current = null;
+                    const group = selected
+                      ? ids
+                      : ids.length && canCombine(ids[0], s)
+                        ? [...ids, c]
+                        : [c];
+                    pick(group);
+                    if (!selected) chooseColor(undefined);
+                    if (
+                      (wild(c) && (!selected || chosenColor === undefined)) ||
+                      (s.hand.length - group.length === 1 && !call)
+                    ) {
+                      motion.dropPoint.current = undefined;
+                      return;
+                    }
+                    void send("move", id, group);
+                  };
                   return (
                     <button
                       key={c}
                       data-card={c}
                       onPointerDown={(event) =>
-                        motion.begin(event, () => {
-                          const group = selected
-                            ? ids
-                            : ids.length && canCombine(ids[0], s)
-                              ? [...ids, c]
-                              : [c];
-                          pick(group);
-                          if (!selected) chooseColor(undefined);
-                          if (
-                            (wild(c) &&
-                              (!selected || chosenColor === undefined)) ||
-                            (s.hand.length - group.length === 1 && !call)
-                          ) {
-                            motion.dropPoint.current = undefined;
-                            return;
-                          }
-                          void send("move", id, group);
-                        })
+                        motion.begin(event, submitGroup)
                       }
                       aria-label={cardLabel(c)}
                       aria-pressed={selected}
@@ -355,6 +358,23 @@ export default function Home() {
                           motion.suppress.current = false;
                           return;
                         }
+                        const now = performance.now();
+                        const quick =
+                          event.detail > 0 &&
+                          !event.ctrlKey &&
+                          !event.metaKey &&
+                          !event.shiftKey;
+                        if (
+                          quick &&
+                          lastTap.current?.card === c &&
+                          now - lastTap.current.time < 360
+                        ) {
+                          submitGroup();
+                          return;
+                        }
+                        lastTap.current =
+                          quick && !selected ? { card: c, time: now } : null;
+                        say(false);
                         chooseColor(undefined);
                         pick(
                           selected

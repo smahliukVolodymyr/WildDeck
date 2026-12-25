@@ -1,0 +1,118 @@
+dialog.guide {
+  --inset: clamp(16px, 4vw, 26px);
+  width: min(500px, calc(100vw - 24px));
+  max-width: none;
+  max-height: min(680px, calc(100dvh - 32px));
+  padding: var(--inset) 0 16px;
+  overflow: hidden;
+  border-radius: 26px;
+}
+.guide[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.guide-head,
+.guide-nav {
+  margin-inline: var(--inset);
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.guide-head {
+  justify-content: space-between;
+}
+.guide-head h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.guide-head button {
+  padding: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.guide-nav {
+  padding: 4px;
+  background: var(--color-field);
+  border-radius: 14px;
+  gap: 3px;
+}
+.guide-nav button {
+  flex: 1;
+  padding: 9px 2px;
+  font-size: 14px;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+  border-radius: 10px;
+}
+.guide-nav button[aria-pressed="true"] {
+  background: var(--color-panel);
+  color: var(--color-accent);
+  box-shadow: 0 2px 6px var(--color-shadow);
+}
+.guide-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+  margin-inline: 8px;
+  padding-inline: calc(var(--inset) - 8px);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+.guide-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.guide-scroll::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 5px;
+}
+.guide-row {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  align-items: start;
+  gap: 12px;
+  padding: 13px 0;
+}
+.guide-row + .guide-row {
+  border-top: 1px solid var(--color-line);
+}
+.guide-index {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+  background: var(--color-selected);
+  color: var(--color-accent);
+  font-size: 14px;
+}
+.guide-row h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.guide-row p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+.guide-row .card {
+  height: 58px;
+  width: 40px;
+  font-size: 22px;
+  border-radius: 8px;
+  border-width: 2px;
+  box-shadow: 0 3px 6px var(--color-shadow);
+}
+@media (max-height: 420px) {
+  dialog.guide {
+    padding-block: 10px;
+    gap: 6px;
+    max-height: calc(100dvh - 12px);
+  }
+}

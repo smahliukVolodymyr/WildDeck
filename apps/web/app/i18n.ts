@@ -59,15 +59,55 @@
     "Добір чотирьох",
     "Зміна кольору",
   ],
-  instructions: [
-    "У кожного 7 карт. Перемагає той, хто першим скине всі. Зістав колір (значок) або значення з верхньою картою. Перетягни карту на верхню або вибери її й натисни «Зіграти». Перед останньою картою та для вибору кольору підтвердь хід кнопкою.",
-    "Класика — одна карта за хід, добір однієї, без накопичення штрафів. Розширений режим вмикає всі три додаткові правила. У власному режимі налаштуй кожне окремо.",
-    "«Однакові разом» дозволяє додати карти того ж значення будь-якого кольору. Остання задає колір, ефект діє один раз. Повторне натискання знімає карту й усі наступні.",
-    "Замість ходу натисни «Взяти». За правилом «До збігу» береш карти до першого збігу або вичерпання запасу. Через 30 с автоматично береш одну й передаєш хід.",
-    "↺ Зміни напрямок. ⊘ Пропусти наступного. ⇄ Кожен передає випадкову карту наступному. +2 та +4 змушують наступного взяти дві або чотири карти й пропустити хід.",
-    "✥ та +4 можна грати на будь-який колір, якщо немає штрафу. Зіграй одну таку карту, обери новий колір і натисни «Зіграти».",
-    "Якщо ввімкнено накопичення штрафів, можна передати штраф далі, зігравши +2 на +2 або +4 на +4 будь-якого кольору. Штрафи додаються. Ці карти завжди грають по одній, поки накопичення ввімкнено. Натиснеш «Взяти» або мине час — добереш усю суму й пропустиш хід.",
-    "Залишиться одна карта? Перед підтвердженням натисни «УНО!», інакше добереш дві. Перемога завершує гру одразу.",
+  sections: ["Основи", "Карти", "Режими"],
+  basics: [
+    [
+      "Мета гри",
+      "У кожного 7 карт. Щоб перемогти, першим позбудься всіх карт.",
+    ],
+    [
+      "Як зробити хід",
+      "Зістав колір (значок) або значення з верхньою картою. Один дотик вибирає карту. Подвійний дотик або перетягування на стос робить хід.",
+    ],
+    [
+      "Кілька карт",
+      "Якщо дозволено, вибери по черзі карти одного значення й натисни «Зіграти». Ctrl не потрібен. Повторний дотик після паузи знімає вибір цієї та наступних карт.",
+    ],
+    [
+      "Коли сказати «УНО!»",
+      "Залишиться одна карта? Натисни «УНО!», потім «Зіграти». Без оголошення добереш дві.",
+    ],
+    [
+      "Добір і час",
+      "Натисни «Взяти», щоб добрати й передати хід. Через 30 секунд гра автоматично добере одну карту або весь накопичений штраф.",
+    ],
+  ],
+  effects: [
+    "Змінює напрямок гри. Стрілки на колесі показують нову чергу.",
+    "Наступний гравець пропускає хід.",
+    "Кожен передає випадкову карту наступному за напрямком гри.",
+    "Наступний гравець бере дві карти й пропускає хід, якщо не переводить штраф.",
+    "Вибери колір і натисни «Зіграти». Наступний бере чотири й пропускає хід, якщо не переводить штраф.",
+    "Вибери наступний колір і натисни «Зіграти». Без штрафу.",
+  ],
+  variants: [
+    ["Класика", "Одна карта за хід, добір однієї, без накопичення штрафів."],
+    [
+      "Розширений і власний",
+      "Розширений вмикає всі три опції нижче. У власному вибери їх окремо.",
+    ],
+    [
+      "Однакові разом",
+      "Можна скинути кілька карт одного значення. Остання визначає колір, ефект діє один раз. Безколірні карти грають по одній.",
+    ],
+    [
+      "До збігу",
+      "Добирай до першої придатної карти або вичерпання запасу. Потім хід переходить далі.",
+    ],
+    [
+      "Накопичення штрафів",
+      "Відповідай однією +2 на +2 або +4 на +4, щоб передати суму далі. Якщо береш карти, добери весь штраф і пропусти хід.",
+    ],
   ],
 };
 
@@ -120,15 +160,52 @@ const en: typeof uk = {
   colors: ["Coral", "Blue", "Yellow", "Mint"],
   chooseColor: "Choose color",
   specials: ["Reverse", "Skip", "Swap", "Draw two", "Draw four", "Wild"],
-  instructions: [
-    "Each player starts with 7 cards. The first to empty their hand wins. Match the color (shape) or rank of the top card. Drag a card onto the discard pile or select it and tap Play. Confirm with Play when choosing a color or leaving one card.",
-    "Classic lets you play or draw one card per turn with no penalty stacking. Advanced turns on all three extra rules. Custom lets you choose each rule independently.",
-    "Matching ranks lets you play more cards of the same rank in any color. The last card sets the color and the effect applies once. Tap a selected card again to deselect it and all later picks.",
-    "Tap Draw instead of playing. With Until a match enabled, draw until a card fits or the deck runs out. After 30 seconds, you automatically draw one card and pass.",
-    "↺ Reverse direction. ⊘ Skip the next player. ⇄ Everyone passes a random card to the next player. +2 and +4 cards make the next player draw two or four cards and lose a turn.",
-    "✥ and +4 match any color unless a penalty is pending. Select one of these cards on its own, choose the next color and tap Play.",
-    "With stacking on, play +2 on +2 or +4 on +4 in any color to pass the combined penalty to the next player. Play these cards one at a time while stacking is on. If you tap Draw or run out of time, draw the full total and lose a turn.",
-    "About to have one card left? Tap UNO! before you play or draw two as a penalty. The game ends as soon as someone wins.",
+  sections: ["Basics", "Cards", "Modes"],
+  basics: [
+    ["Goal", "Everyone starts with seven cards. Empty your hand first to win."],
+    [
+      "Take a turn",
+      "Match the color (shape) or rank of the top card. Tap once to select. Double-tap or drag onto the pile to play.",
+    ],
+    [
+      "Play several cards",
+      "When enabled, tap cards of the same rank in order, then tap Play. No Ctrl key needed. Tap again after a pause to remove a card and all later picks.",
+    ],
+    [
+      "Call UNO!",
+      "Leaving one card? Tap UNO! before Play or draw two as a penalty.",
+    ],
+    [
+      "Draw and pass",
+      "Tap Draw to take cards and pass. After 30 seconds, draw one automatically or take the entire pending penalty.",
+    ],
+  ],
+  effects: [
+    "Reverses play. Follow the arrows on the wheel.",
+    "The next player loses a turn.",
+    "Everyone passes a random card to the next player.",
+    "The next player draws two and loses a turn unless they stack.",
+    "Choose a color and tap Play. The next player draws four and loses a turn unless they stack.",
+    "Choose the next color and tap Play. No penalty.",
+  ],
+  variants: [
+    ["Classic", "Play or draw one card. Penalties do not stack."],
+    [
+      "Advanced and Custom",
+      "Advanced enables all three options below. Custom lets you choose each one.",
+    ],
+    [
+      "Matching ranks",
+      "Play cards of the same rank together. The last sets the color. Apply the effect once. Play colorless cards individually.",
+    ],
+    [
+      "Until a match",
+      "Draw until a card fits or the reserve runs out. Then pass.",
+    ],
+    [
+      "Stacking",
+      "Play a single +2 on +2 or +4 on +4 to pass the total along. Draw the full penalty and skip your turn if you cannot respond.",
+    ],
   ],
 };
 

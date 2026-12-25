@@ -1,10 +1,10 @@
-import type { Room } from "@barva/game";
+import type { Room } from "@wild-deck/game";
 import { translate } from "../messages";
 import "./turn-wheel.css";
 
 type WheelState = Pick<
   ReturnType<Room["view"]>,
-  "players" | "turn" | "dir" | "left" | "me" | "unoSeat"
+  "players" | "turn" | "dir" | "left" | "me" | "callSeat"
 >;
 
 export function TurnWheel({
@@ -24,7 +24,7 @@ export function TurnWheel({
   const next = name((turn + dir + players.length) % players.length);
   const clockwise = dir === 1;
   const duration = players[turn].bot
-    ? state.unoSeat != null || left > 2
+    ? state.callSeat != null || left > 2
       ? 5
       : 2
     : 30;

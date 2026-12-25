@@ -1,1 +1,1 @@
-export default { transpilePackages: ["@barva/game"] };
+export default { transpilePackages: ["@wild-deck/game"] };

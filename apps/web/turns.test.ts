@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { player, Room } from "@barva/game";
+import { player, Room } from "@wild-deck/game";
 
 // Use deterministic hands and a numbered opener to isolate turn transitions.
 function deal(hands: number[][], bots: number[] = []) {

@@ -1,6 +1,6 @@
 export function Logo() {
   return (
-    <a href="/" aria-label="UNO Friends" className="brand">
+    <a href="/" aria-label="Wild Deck" className="brand">
       <svg viewBox="0 0 52 48" width="46" height="44" aria-hidden="true">
         <rect
           x="6"
@@ -28,7 +28,7 @@ export function Logo() {
         />
       </svg>
       <span>
-        UNO<small>Friends</small>
+        Wild<small>Deck</small>
       </span>
     </a>
   );

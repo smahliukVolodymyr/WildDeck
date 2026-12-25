@@ -1,0 +1,139 @@
+.field {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+}
+
+.field > svg {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
+  color: var(--color-hint);
+}
+
+.field > svg:first-child {
+  left: 12px;
+}
+
+.field > svg:last-child {
+  right: 10px;
+  transition: rotate 180ms ease;
+}
+
+.field > select:only-of-type {
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  border-radius: 12px;
+  background-color: var(--color-field);
+  padding: 10px 31px 10px 11px;
+  font-size: 15px;
+  font-weight: 550;
+  text-align: left;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  transition:
+    border-color 170ms ease,
+    background-color 170ms ease;
+}
+
+.field > svg + select:only-of-type {
+  padding-left: 40px;
+  background-color: var(--color-selected);
+  font-size: 16px;
+}
+
+.field select:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.field select:open + svg {
+  rotate: 180deg;
+}
+
+@media (hover: hover) {
+  .field > select:hover {
+    border-color: var(--color-active);
+    background-color: var(--color-selected);
+  }
+}
+
+@media (max-width: 390px) {
+  .field > select:only-of-type {
+    padding-inline: 8px 26px;
+    font-size: 13.5px;
+  }
+
+  .field > svg:last-child {
+    right: 6px;
+  }
+}
+
+/* Keep native keyboard, touch and type-ahead behavior on every browser. */
+@supports (appearance: base-select) {
+  .field > select:only-of-type,
+  .field > select::picker(select) {
+    appearance: base-select;
+  }
+
+  .field > select::picker-icon {
+    display: none;
+  }
+
+  .field > select::picker(select) {
+    font: inherit;
+    min-width: anchor-size(width);
+    max-width: calc(100dvw - 20px);
+    max-height: min(16rem, 50dvh);
+    margin-block: 5px;
+    padding: 4px;
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    background: var(--color-panel);
+    color: var(--color-ink);
+    box-shadow: 0 12px 32px var(--color-shade);
+  }
+
+  .field option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    gap: 8px;
+    padding: 8px 11px;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--color-ink);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .field option:checked {
+    color: var(--color-accent);
+    background: var(--color-selected);
+    font-weight: 700;
+  }
+
+  .field option::checkmark {
+    order: 1;
+    color: var(--color-accent);
+  }
+
+  .field option:is(:focus-visible, :hover) {
+    outline: 1px solid var(--color-active);
+    outline-offset: -1px;
+    background: var(--color-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field > :is(select:only-of-type, svg:last-child) {
+    transition: none;
+  }
+}

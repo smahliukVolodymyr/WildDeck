@@ -1,32 +1,83 @@
-import { useEffect, useLayoutEffect, useRef, type PointerEvent } from "react";
-import type { Room } from "@barva/game";
+﻿import { useEffect, useLayoutEffect, useRef, type PointerEvent } from "react";
+import type { Room } from "@wild-deck/game";
 type State = ReturnType<Room["view"]>;
 type Point = { x: number; y: number };
+type Origin = Point & {
+  slotX: number;
+  width: number;
+  order: number;
+  face: HTMLElement;
+};
 function center(el: Element): Point {
   const r = el.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
-function reduced() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
+const motionQuery = "(prefers-reduced-motion: reduce)";
+const reduced = () => window.matchMedia(motionQuery).matches;
 const easing = "cubic-bezier(.22,.8,.28,1)";
-function fly(el: HTMLElement, from: Point, delay = 0) {
-  const to = center(el);
-  el.animate(
-    [
-      {
-        transform: `translate(${from.x - to.x}px,${from.y - to.y}px) rotate(-12deg) scale(.76)`,
-        opacity: 0.45,
-      },
-      { transform: "none", opacity: 1 },
-    ],
-    { duration: 410, easing, delay, fill: "backwards" },
-  );
+const playDuration = 940;
+const dealDuration = 530;
+
+// A separate visual layer keeps the hand's native horizontal scrolling and
+// pointer targets stable while a card crosses the edge of the scrollport.
+function floatingCard(face: HTMLElement, destination: HTMLElement) {
+  const clone = face.cloneNode(true) as HTMLElement;
+  const rect = destination.getBoundingClientRect();
+  const style = getComputedStyle(destination);
+  clone.classList.remove("drop-ready", "drop-zone");
+  clone.classList.add("drag-card");
+  clone.setAttribute("aria-hidden", "true");
+  Object.assign(clone.style, {
+    left: rect.left + "px",
+    top: rect.top + "px",
+    width: rect.width + "px",
+    height: rect.height + "px",
+    fontSize: style.fontSize,
+    borderRadius: style.borderRadius,
+    borderWidth: style.borderWidth,
+    opacity: "1",
+    pointerEvents: "none",
+  });
+  document.body.append(clone);
+  return clone;
+}
+function flight(
+  from: Point,
+  to: Point,
+  scale: number,
+  settle: boolean,
+): Keyframe[] {
+  const dx = from.x - to.x,
+    dy = from.y - to.y;
+  const tilt = dx < 0 ? -1 : 1;
+  const lift = settle ? 3 : Math.min(58, Math.hypot(dx, dy) * 0.21);
+  const pose = (x: number, y: number, rot: number, size: number) =>
+    `translate3d(${x}px,${y}px,0) rotate(${rot * tilt}deg) scale(${size})`;
+  return [
+    {
+      offset: 0,
+      transform: pose(dx, dy, settle ? -5 : 0, scale),
+      easing: "cubic-bezier(.31,.04,.62,.64)",
+    },
+    {
+      offset: 0.42,
+      transform: pose(
+        dx * 0.52 + tilt * lift * 0.25,
+        dy * 0.52 - lift,
+        settle ? 1 : 8,
+        settle ? 1.02 : 1.1,
+      ),
+      easing: "cubic-bezier(.28,.42,.44,1)",
+    },
+    { offset: 0.84, transform: pose(0, 0, -1, 0.985), easing: "ease-out" },
+    { offset: 1, transform: "none" },
+  ];
 }
 export function useCardMotion(s: State | undefined) {
   const board = useRef<HTMLElement>(null);
   const previous = useRef<State | undefined>(undefined);
-  const starts = useRef(new Map<number, Point>());
+  const starts = useRef(new Map<number, Origin>());
+  const previousFace = useRef<HTMLElement | null>(null);
   const release = useRef<(() => void) | undefined>(undefined);
   const suppress = useRef(false);
   const dropPoint = useRef<Point | undefined>(undefined);
@@ -34,14 +85,35 @@ export function useCardMotion(s: State | undefined) {
     const root = board.current;
     if (!root) return;
     starts.current.clear();
-    root
-      .querySelectorAll<HTMLElement>("[data-card]")
-      .forEach((el) => starts.current.set(Number(el.dataset.card), center(el)));
+    previousFace.current = root.querySelector(".table > .card");
+    if (reduced()) return;
+    const viewport = root.querySelector(".hand")?.getBoundingClientRect();
+    root.querySelectorAll<HTMLElement>("[data-card]").forEach((el) => {
+      const face = el.querySelector<HTMLElement>(".card");
+      if (!face) return;
+      const point = center(el);
+      const slotX = point.x;
+      const width = el.offsetWidth;
+      if (viewport)
+        point.x = Math.min(
+          viewport.right - width / 2,
+          Math.max(viewport.left + width / 2, point.x),
+        );
+      starts.current.set(Number(el.dataset.card), {
+        ...point,
+        slotX,
+        width,
+        face,
+        order: Number(el.querySelector(".absolute")?.textContent ?? 0),
+      });
+    });
   }
   useLayoutEffect(() => {
     const root = board.current,
-      old = previous.current;
+      old = previous.current,
+      drop = dropPoint.current;
     previous.current = s;
+    dropPoint.current = undefined;
     if (
       !root ||
       !s ||
@@ -51,54 +123,150 @@ export function useCardMotion(s: State | undefined) {
       reduced()
     )
       return;
-    const drawn = root.querySelector(".back"),
-      top = root.querySelector<HTMLElement>(".table > .card");
-    const actor = root.querySelectorAll(".people > div")[old.turn];
-    if (top && s.top !== old.top) {
-      const from =
-        dropPoint.current ??
-        starts.current.get(s.top) ??
-        (actor && center(actor));
-      if (from) fly(top, from);
-    }
-    dropPoint.current = undefined;
+    const animations: Animation[] = [];
+    const floating: HTMLElement[] = [];
     const hand = root.querySelector<HTMLElement>(".hand");
-    let added = 0;
+    const drawn = root.querySelector(".back");
+    const top = root.querySelector<HTMLElement>(".table > .card");
+    const actor = root.querySelectorAll(".people > div")[old.turn];
+    const media = window.matchMedia(motionQuery);
+    function clear() {
+      animations.forEach((a) => a.cancel());
+      floating.forEach((el) => el.remove());
+      window.removeEventListener("resize", clear);
+      media.removeEventListener("change", clear);
+      hand?.removeEventListener("scroll", clearHand);
+    }
+    function animate(
+      el: HTMLElement,
+      frames: Keyframe[],
+      duration: number,
+      delay = 0,
+    ) {
+      const animation = el.animate(frames, {
+        duration,
+        delay,
+        fill: "backwards",
+      });
+      animations.push(animation);
+      return animation;
+    }
+    function transfer(
+      face: HTMLElement,
+      destination: HTMLElement,
+      from: Point,
+      scale: number,
+      duration: number,
+      delay: number,
+      settle = false,
+    ) {
+      const clone = floatingCard(face, destination);
+      floating.push(clone);
+      const animation = animate(
+        clone,
+        flight(from, center(destination), scale, settle),
+        duration,
+        delay,
+      );
+      animation.onfinish = () => clone.remove();
+    }
+    function hold(destination: HTMLElement, duration: number) {
+      animate(destination, [{ opacity: 0 }, { opacity: 0 }], duration);
+    }
+    if (top && s.top !== old.top) {
+      const local = starts.current.get(s.top);
+      const from = (local && drop) ?? local ?? (actor && center(actor));
+      if (from) {
+        // Disable the generic CSS deal effect so its translation doesn't move
+        // the landing point or cause a second flash at the end of the flight.
+        top.style.animation = "none";
+        const dragged = !!(local && drop);
+        const duration = dragged ? 230 : playDuration;
+        const group =
+          local && !dragged
+            ? [...starts.current.entries()]
+                .filter(
+                  ([id, origin]) =>
+                    id !== s.top && origin.order > 0 && !s.hand.includes(id),
+                )
+                .sort((a, b) => a[1].order - b[1].order)
+            : [];
+        const stagger = Math.min(90, 240 / Math.max(1, group.length));
+        const delay = stagger * group.length;
+        if (previousFace.current) {
+          const prior = floatingCard(previousFace.current, top);
+          floating.push(prior);
+          const fade = animate(
+            prior,
+            [{ opacity: 1 }, { opacity: 0 }],
+            135,
+            duration * 0.78,
+          );
+          fade.onfinish = () => prior.remove();
+        }
+        group.forEach(([, start], i) =>
+          transfer(
+            start.face,
+            top,
+            start,
+            start.width / top.offsetWidth,
+            duration,
+            stagger * i,
+          ),
+        );
+        hold(top, duration + delay);
+        transfer(
+          top,
+          top,
+          from,
+          local ? local.width / top.offsetWidth : 0.46,
+          duration,
+          delay,
+          dragged,
+        );
+      }
+    }
+    // A row may snap automatically after playing from the far end. Only
+    // invalidate hand geometry in that case, keeping the discard in flight.
+    const pileAnimations = animations.length;
+    const pileCards = floating.length;
+    function clearHand() {
+      animations.slice(pileAnimations).forEach((a) => a.cancel());
+      floating.slice(pileCards).forEach((el) => el.remove());
+      hand?.removeEventListener("scroll", clearHand);
+    }
     if (hand && drawn) {
       const origin = center(drawn);
+      const bounds = hand.getBoundingClientRect();
+      let added = 0;
       hand.querySelectorAll<HTMLElement>("[data-card]").forEach((el) => {
         const pos = starts.current.get(Number(el.dataset.card));
         if (!pos) {
-          const card = el.querySelector<HTMLElement>(".card")!;
+          const card = el.querySelector<HTMLElement>(".card");
+          if (!card) return;
+          card.style.animation = "none";
           const dest = card.getBoundingClientRect();
-          if (dest.right <= 0 || dest.left >= window.innerWidth) return;
-          const clone = card.cloneNode(true) as HTMLElement;
-          clone.classList.add("drag-card");
-          clone.setAttribute("aria-hidden", "true");
-          Object.assign(clone.style, {
-            left: dest.left + "px",
-            top: dest.top + "px",
-            width: dest.width + "px",
-            height: dest.height + "px",
-            fontSize: getComputedStyle(card).fontSize,
-          });
-          document.body.append(clone);
-          const delay = Math.min(added++, 5) * 60;
-          card.animate([{ opacity: 0 }, { opacity: 0 }], {
-            duration: 410 + delay,
-          });
-          fly(clone, origin, delay);
-          setTimeout(() => clone.remove(), 410 + delay);
+          if (dest.right <= bounds.left || dest.left >= bounds.right) return;
+          const delay = Math.min(added++, 5) * 65;
+          hold(card, dealDuration + delay);
+          transfer(card, card, origin, 0.85, dealDuration, delay);
         } else {
-          const dx = pos.x - center(el).x;
-          if (Math.abs(dx) > 1)
-            el.animate([{ translate: dx + "px 0" }, { translate: "0 0" }], {
-              duration: 300,
-              easing,
-            });
+          const dx = pos.slotX - center(el).x;
+          if (Math.abs(dx) > 1 && Math.abs(dx) < bounds.width)
+            animate(
+              el,
+              [{ translate: dx + "px 0", easing }, { translate: "0 0" }],
+              360,
+              100,
+            );
         }
       });
     }
+    if (!animations.length) return;
+    media.addEventListener("change", clear);
+    window.addEventListener("resize", clear);
+    hand?.addEventListener("scroll", clearHand, { passive: true });
+    return clear;
   }, [s?.rev, s?.phase]);
   useEffect(() => () => release.current?.(), [s?.rev, s?.phase]);
   function begin(e: PointerEvent<HTMLButtonElement>, play: () => void) {
@@ -165,7 +333,10 @@ export function useCardMotion(s: State | undefined) {
       if (valid) {
         dropPoint.current = from;
         play();
-      } else if (from && !reduced()) fly(source, from);
+      } else if (from && !reduced())
+        source.animate(flight(from, center(source), 1, true), {
+          duration: 260,
+        });
     }
     release.current = cleanup;
     button.addEventListener("pointermove", move);

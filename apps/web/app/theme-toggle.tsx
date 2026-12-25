@@ -8,7 +8,7 @@ export function ThemeToggle({ label = "Перемкнути тему" }: { label
         const root = document.documentElement;
         const theme = root.dataset.theme === "light" ? "dark" : "light";
         root.dataset.theme = theme;
-        localStorage.setItem("barva-theme", theme);
+        localStorage.setItem("wild-deck-theme", theme);
       }}
     >
       <Sun size={18} className="[[data-theme=light]_&]:hidden" />

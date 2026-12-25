@@ -5,12 +5,14 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ reducedMotion: "reduce" });
-  await page.addInitScript(() => localStorage.setItem("barva:demo", "demo"));
+  await page.addInitScript(() =>
+    localStorage.setItem("wild-deck:demo", "demo"),
+  );
   const game = {
     me: 0,
     players: Array.from({ length: 7 }, (_, i) => ({
       avatar: i,
-      name: "Player " + i,
+      name: "W".repeat(17) + i,
       count: 14,
     })),
     id: "demo",
@@ -21,11 +23,12 @@ try {
     combo: true,
     stacking: true,
     drawUntil: true,
-    turn: 0,
+    turn: 1,
     left: 26,
     dir: 1,
     rev: 1,
     pending: 0,
+    callSeat: 1,
     note: "Demo",
   };
   await page.route("**/api", (r) => r.fulfill({ json: game }));
@@ -54,6 +57,13 @@ try {
             requestAnimationFrame(() => requestAnimationFrame(resolve)),
           );
         await frame();
+        const title = document.querySelector(".turn-title");
+        if (
+          document.documentElement.scrollWidth > innerWidth ||
+          title.scrollWidth > title.clientWidth + 1 ||
+          document.querySelector(".people").scrollWidth > innerWidth
+        )
+          throw Error("Long nickname overflow at " + innerWidth);
         const rect = (el) => el.getBoundingClientRect();
         const actions = document.querySelector(".actions");
         const box = rect(row);

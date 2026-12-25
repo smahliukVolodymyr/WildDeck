@@ -1,5 +1,5 @@
 {
-  "name": "@barva/game",
+  "name": "@wild-deck/game",
   "private": true,
   "version": "1.0.0",
   "exports": {

@@ -7,6 +7,10 @@ export const metadata: Metadata = {
   title,
   description,
   applicationName: siteName,
+  other: {
+    "wild-deck-build":
+      process.env.NODE_ENV === "production" ? "production" : "development",
+  },
   openGraph: {
     type: "website",
     locale: "uk_UA",
@@ -25,7 +29,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{document.documentElement.dataset.theme=localStorage.getItem("barva-theme")||(matchMedia("(prefers-color-scheme:light)").matches?"light":"dark")}catch{}`,
+            __html: `try{document.documentElement.dataset.theme=localStorage.getItem("wild-deck-theme")||(matchMedia("(prefers-color-scheme:light)").matches?"light":"dark")}catch{}`,
           }}
         />
       </head>

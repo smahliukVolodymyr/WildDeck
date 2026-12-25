@@ -1,5 +1,9 @@
-const messages = new Map<string, string>([
+﻿const messages = new Map<string, string>([
   ["Гру розпочато", "Game started"],
+  [
+    "Усі 100 кімнат зайняті. Спробуй пізніше.",
+    "All 100 rooms are in use. Please try again later.",
+  ],
   ["Перевір нік та аватар", "Check your nickname and avatar"],
   [
     "Кімната заповнена або гра вже триває",
@@ -28,7 +32,7 @@ const actions = new Map<string, string>([
   ["Добір +4", "Draw +4"],
   ["Зміна кольору", "Wild"],
   ["час вийшов", "Time up"],
-  ["УНО!", "UNO!"],
+  ["Фініш!", "Last!"],
   ["штраф +2", "Penalty +2"],
   ["запас порожній, хід передано", "Empty deck, turn passed"],
 ]);
@@ -46,7 +50,7 @@ export function translate(text: string, english: boolean): string {
   const parts = text.split(" • ");
   if (parts.length === 1) return botName(text);
   const detail = parts.pop()!;
-  const hasExtra = detail === "УНО!" || detail === "штраф +2";
+  const hasExtra = detail === "Фініш!" || detail === "штраф +2";
   const hasTimeout = parts.at(-1) === "час вийшов";
   const previous =
     parts.length > 1 && (hasExtra || hasTimeout) ? parts.pop() : undefined;

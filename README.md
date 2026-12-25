@@ -1,10 +1,10 @@
-﻿# UNO Friends
+﻿# Wild Deck
 
 A multiplayer card game for 2–8 players. Invite friends by link, add bots to fill empty seats, and play in English or Ukrainian. This independent project uses an original 148-card deck and custom rules. It is not affiliated with Mattel.
 
 ## Play locally
 
-Use Node.js 24 and npm from the repository root.
+Use npm from the repository root. Node.js 24 is recommended. The development dependency pins a project-local Node 24 runtime for npm scripts, so Windows installations with Node 22.3 can also run the project. Keep npm install scripts enabled.
 
 ```sh
 npm ci
@@ -12,6 +12,13 @@ npm run dev
 ```
 
 Open [localhost:3000](http://localhost:3000), choose a nickname and avatar, and create a room. Add a bot for a solo game. To test two players on one device, open the invitation in a separate browser profile. Tabs in the same profile share the room token.
+
+## Local commands
+
+- After pulling changes, stop any older dev process and run `npm ci` once. If PowerShell blocks npm.ps1, use `npm.cmd`.
+- Run `npm run dev -- --port 3100` if port 3000 is occupied. Do not run two development servers in the same checkout.
+- Run `npm run preview` for an optimized local build. Use [Cloudflare Quick Tunnel](docs/tunnel.md) to test with friends without buying a domain.
+- For `ERR_REQUIRE_ESM` in Tailwind, check that dependencies were installed from the root with dev dependencies and install scripts enabled. Use Node 24 if your environment overrides the npm runtime.
 
 ## Watch a live demo
 
@@ -23,9 +30,9 @@ Each player starts with seven cards, including on rematches. Choose **Classic** 
 
 - **Multiple cards** lets you play cards of the same rank together. The final card sets the color. Play colorless cards individually.
 - **Draw until a match** keeps drawing until the first playable card or an empty reserve. Otherwise, draw one to pass.
-- **Penalty stacking** is an optional house rule for any combination. Respond to a +2 with another +2 or to a +4 with another +4. Play one penalty card at a time. Drawing or timing out collects the accumulated penalty and passes the turn. With stacking disabled, the next player immediately draws and skips a turn.
+- **Penalty stacking** is an optional house rule for any combination. Same rank lets you play +2 on +2 or +4 on +4. Escalating also allows +4 on +2. After a +4, only +4 can follow. Play one penalty card at a time. Drawing or timing out collects the accumulated penalty and passes the turn. With stacking disabled, the next player immediately draws and skips a turn.
 
-A +2 has a fixed color. Both +4 and the color-change card let you choose the next color before confirming your move. Only +4 adds a penalty. Call **UNO!** before playing down to one card or immediately afterward. Until the next valid move, an opponent can press **Catch!** to make the player draw two cards. The first response accepted by the server wins. An unchallenged player receives no penalty. Bots can miss calls and respond with a randomized delay. The full rules are available in the game.
+A +2 has a fixed color. Both +4 and the color-change card let you choose the next color before confirming your move. Only +4 adds a penalty. Call **Last!** before playing down to one card or immediately afterward. Until the next valid move, an opponent can press **Catch!** to make the player draw two cards. The first response accepted by the server wins. An unchallenged player receives no penalty. Bots can miss calls and respond with a randomized delay. The full rules are available in the game.
 
 ## Architecture
 
@@ -41,25 +48,27 @@ The [Tailwind theme](apps/web/app/theme.css) defines shared colors. The browser 
 
 ## Deployment
 
-For a production build, run `npm run build` followed by `npm start`. For Docker, run `docker build -t uno-friends .` and `docker run --rm -p 3000:3000 uno-friends`. A single Node.js process stores rooms in memory. Restarting it clears those rooms.
+For a production build, run `npm run build` followed by `npm start`. For Docker, run `docker build -t wild-deck .` and `docker run --rm -p 3000:3000 wild-deck`. A single Node.js process stores rooms in memory. Restarting it clears those rooms.
 
 ### Search and sharing
 
-Set `SITE_URL` to the public HTTPS origin before building. The site falls back to the Netlify `URL` variable. The canonical URL and sitemap use that origin. Invitation pages request no indexing. The server renders game metadata and a social preview image.
+Set `SITE_URL` to the public HTTPS origin before building. The site falls back to the Render `RENDER_EXTERNAL_URL` variable. The canonical URL and sitemap use that origin. Invitation pages request no indexing. The server renders game metadata and a social preview image.
 
 ### Render Free
 
 Import `render.yaml` as a Blueprint for one free Docker web service. Render assigns a public subdomain. Use the generated HTTPS address when creating rooms. This configuration stores live rooms in memory. Sleep, restart and redeployment end all active games. No account database or match history is required. Automatic deployment is disabled.
 
-### Netlify
+### Capacity and privacy
 
-1. Import the repository with the root as the base directory and `apps/web` as the package directory. [netlify.toml](netlify.toml) defines the build command and publish directory.
-2. Set `BARVA_STORE=blobs` for Functions. The API uses [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/) with strong consistency and conditional writes. No personal token belongs in the client.
-3. Verify joining, simultaneous moves and reloading on the deployed site before sharing invitations. The cloud configuration has not yet been verified on a live deployment.
+Up to 100 active rooms can share one process. A room expires after 60 minutes without an authenticated request. Renewing an existing session does not require an extra room. Expired entries are evicted on access or new room creation. This limit is not a throughput guarantee. The privacy dialog describes browser storage and server lifetime. Before public launch, confirm operator contact information, provider log retention and branding rights.
 
-Monitor [plan usage](https://www.netlify.com/pricing/). Eight visible players generate roughly 19,200 polling requests per hour of active play, in addition to moves, assets, bandwidth and compute. Cloud rooms currently have no automatic cleanup. Add retention and request limits before a wider rollout.
+## Rematch checks
+
+Run `npm run test:rematches` against a local server to play five rounds in one room using eight independent seat tokens. The test checks hand counts, settings, turn synchronization and winner agreement across all eight clients.
 
 ## Contributing
+
+Run `npm run test:all` with a local server already running for all unit, browser and multiplayer checks. The tests create temporary rooms. Restart the local preview to clear them.
 
 Use English for documentation, code comments, commit messages, issues and pull requests. Keep player-facing text available in both supported languages. Follow [Conventional Commits](https://www.conventionalcommits.org/) for new changes, for example `fix(game): preserve the top discard when recycling cards`.
 

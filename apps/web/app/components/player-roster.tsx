@@ -1,4 +1,4 @@
-import type { Room } from "@barva/game";
+import type { Room } from "@wild-deck/game";
 import { Avatar } from "../avatar";
 type Roster = Pick<
   ReturnType<Room["view"]>,

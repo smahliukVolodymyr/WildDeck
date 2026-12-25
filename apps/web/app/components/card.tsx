@@ -1,4 +1,4 @@
-import { rank, color, wild } from "@barva/game/cards";
+import { rank, color, wild } from "@wild-deck/game/cards";
 export const symbols = [
     "1",
     "2",

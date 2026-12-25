@@ -1,4 +1,4 @@
-import { chromium } from "playwright-core";
+﻿import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const url = process.env.GAME_URL || "http://localhost:3000/";
 if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname))
@@ -24,7 +24,7 @@ try {
     const guest = await api({ action: "join", id, name: "Guest", avatar: 1 });
     const keys = [key, guest.key];
     let state = await api({ action: "start", id, key, rev: 0 });
-    for (let i = 0; i < 240 && state.unoSeat == null; i++) {
+    for (let i = 0; i < 240 && state.callSeat == null; i++) {
       const token = keys[state.turn];
       const view = await api({ id, key: token, action: "poll" });
       const card = view.hand.find(
@@ -43,36 +43,36 @@ try {
         chosenColor: 0,
       });
     }
-    assert.notEqual(state.unoSeat, null);
-    const target = state.unoSeat;
+    assert.notEqual(state.callSeat, null);
+    const target = state.callSeat;
     const pages = await Promise.all(
       keys.map(async (token) => {
         const page = await browser.newPage({
           viewport: { width: 320, height: 568 },
         });
         await page.addInitScript(
-          ([id, key]) => localStorage.setItem("barva:" + id, key),
+          ([id, key]) => localStorage.setItem("wild-deck:" + id, key),
           [id, token],
         );
         await page.goto(new URL("?room=" + id, url).href);
-        await page.locator(".uno-alert").waitFor({ timeout: 5000 });
+        await page.locator(".call-alert").waitFor({ timeout: 5000 });
         return page;
       }),
     );
     const buttons = pages.map((p) => p.locator(".actions button").first());
-    assert.match(await buttons[target].innerText(), /УНО!/);
+    assert.match(await buttons[target].innerText(), /Фініш!/);
     assert.match(await buttons[1 - target].innerText(), /Спіймати!/);
     await buttons[catchFirst ? 1 - target : target].click();
     for (const p of pages)
       await p
-        .locator(".uno-alert")
+        .locator(".call-alert")
         .waitFor({ state: "detached", timeout: 5000 });
     const result = await api({ id, key, action: "poll" });
     assert.equal(result.players[target].count, catchFirst ? 3 : 1);
     assert.equal(result.turn, state.turn);
-    assert.equal(result.unoSeat, null);
+    assert.equal(result.callSeat, null);
     for (const p of pages) await p.close();
-    console.log(catchFirst ? "Catch +2 verified" : "Late UNO verified");
+    console.log(catchFirst ? "Catch +2 verified" : "Late last call verified");
   }
 } finally {
   await browser.close();

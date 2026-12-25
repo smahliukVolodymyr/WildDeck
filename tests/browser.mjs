@@ -19,9 +19,15 @@ try {
       ),
     );
   await check();
+  await page.getByRole("button", { name: "Приватність" }).click();
+  await page.locator("footer dialog[open]").waitFor();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Перемкнути тему" }).click();
   await page.getByText("EN", { exact: true }).click();
   await page.reload();
+  await page.getByRole("button", { name: "Privacy" }).click();
+  await page.locator("footer dialog[open]").waitFor();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Rules" }).click();
   await page.locator("dialog[open]").waitFor();
   await page.keyboard.press("Escape");
@@ -30,6 +36,7 @@ try {
   for (const id of ["combo", "drawUntil", "stacking"])
     assert.equal(await page.locator("#" + id).inputValue(), "on");
   await page.selectOption("#drawUntil", "off");
+  await page.selectOption("#stacking", "escalating");
   assert.equal(await page.locator("#preset").inputValue(), "custom");
   await page.fill("input", "Demo");
   await page.click(".primary");
@@ -37,6 +44,7 @@ try {
   await guest.goto(page.url());
   await guest.fill("input", "Guest");
   await guest.click(".primary");
+  await guest.locator(".room-settings").getByText("Зі збільшенням").waitFor();
   await page.locator(".people div").nth(1).waitFor();
   for (let i = 2; i < 8; i++) {
     await page.getByText("Додати бота").click();
@@ -97,7 +105,7 @@ try {
     note: "",
   };
   await practice.addInitScript(() =>
-    localStorage.setItem("barva:practice", "demo"),
+    localStorage.setItem("wild-deck:practice", "demo"),
   );
   await practice.route("**/api", (route) => route.fulfill({ json: demo }));
   await practice.goto(new URL("/?room=practice", page.url()).href);

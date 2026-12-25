@@ -1,6 +1,6 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
-import { Room, player } from "@barva/game";
+import { Room, player } from "@wild-deck/game";
 import { POST } from "./app/api/route";
 import { translate } from "./app/messages";
 test("eight seats, timeout and privacy", () => {
@@ -75,9 +75,9 @@ test("bot names avoid collisions and only the host can remove a bot before a hum
   assert.equal((await api({ action: "poll", id, key: guest.key })).me, 1);
 });
 test("English notes preserve player names, card counts and callouts", () => {
-  const note = "Бот 2 • Розворот ×3 • УНО!";
+  const note = "Бот 2 • Розворот ×3 • Фініш!";
   assert.equal(translate(note, false), note);
-  assert.equal(translate(note, true), "Bot 2 • Reverse ×3 • UNO!");
+  assert.equal(translate(note, true), "Bot 2 • Reverse ×3 • Last!");
   assert.equal(translate("Бот 7", true), "Bot 7");
   assert.equal(
     translate("Оля • час вийшов • добір 1", true),
@@ -151,11 +151,11 @@ test("missing a call opens a single catch opportunity", () => {
   r.current.hand = [1, 2];
   r.move([1], false, 1);
   assert.equal(r.p[0].hand.length, 1);
-  assert.equal(r.unoSeat, 0);
+  assert.equal(r.callSeat, 0);
   const deadline = r.end;
-  assert.ok(r.respondUno(r.p[1], "catch", r.rev));
-  assert.equal(r.respondUno(r.p[2], "catch", r.rev), false);
-  assert.equal(r.respondUno(r.p[0], "uno", r.rev), false);
+  assert.ok(r.respondCall(r.p[1], "catch", r.rev));
+  assert.equal(r.respondCall(r.p[2], "catch", r.rev), false);
+  assert.equal(r.respondCall(r.p[0], "declare", r.rev), false);
   assert.equal(r.end, deadline);
   assert.equal(r.turn, 1);
   assert.equal(r.p[0].hand.length, 3);
@@ -289,14 +289,14 @@ for (const wild of [11, 144]) {
     },
   );
 }
-test("late UNO wins the race without changing the next turn", () => {
+test("late last call wins the race without changing the next turn", () => {
   const r = table();
   r.p[0].hand = [1, 2];
   r.move([1], false, 1);
-  assert.equal(r.respondUno(r.p[1], "uno", r.rev), false);
-  assert.equal(r.respondUno(r.p[0], "catch", r.rev), false);
-  assert.equal(r.respondUno(r.p[0], "uno", r.rev), true);
-  assert.equal(r.respondUno(r.p[1], "catch", r.rev), false);
+  assert.equal(r.respondCall(r.p[1], "declare", r.rev), false);
+  assert.equal(r.respondCall(r.p[0], "catch", r.rev), false);
+  assert.equal(r.respondCall(r.p[0], "declare", r.rev), true);
+  assert.equal(r.respondCall(r.p[1], "catch", r.rev), false);
   assert.equal(r.p[0].hand.length, 1);
   assert.equal(r.turn, 1);
 });
@@ -308,13 +308,13 @@ test("only the next valid move closes the previous chance, even across a restore
   const rev = r.rev;
   const restored = Object.assign(new Room(), JSON.parse(JSON.stringify(r)));
   assert.throws(() => restored.move([144], false, 2));
-  assert.equal(restored.unoSeat, 0);
+  assert.equal(restored.callSeat, 0);
   restored.move([3], false, 3);
-  assert.equal(restored.unoSeat, 1);
-  assert.equal(restored.respondUno(restored.p[2], "catch", rev), false);
+  assert.equal(restored.callSeat, 1);
+  assert.equal(restored.respondCall(restored.p[2], "catch", rev), false);
   assert.equal(restored.p[0].hand.length, 1);
   restored.move([], false, 4);
-  assert.equal(restored.unoSeat, null);
+  assert.equal(restored.callSeat, null);
   assert.equal(restored.p[1].hand.length, 1);
 });
 test("bots allow time to call and then catch an unannounced combo", () => {
@@ -324,16 +324,46 @@ test("bots allow time to call and then catch an unannounced combo", () => {
   r.p[1].bot = true;
   r.move([1, 13], false, 1);
   r.tick(2000);
-  assert.equal(r.unoSeat, 0);
+  assert.equal(r.callSeat, 0);
   r.tick(4200);
-  assert.equal(r.unoSeat, null);
+  assert.equal(r.callSeat, null);
   assert.equal(r.p[0].hand.length, 3);
   assert.equal(r.turn, 1);
 });
-test("predeclared UNO never exposes a catch action", () => {
+test("predeclared last call never exposes a catch action", () => {
   const r = table();
   r.p[0].hand = [1, 2];
   r.move([1], true, 1);
-  assert.equal(r.unoSeat, null);
-  assert.equal(r.respondUno(r.p[2], "catch", r.rev), false);
+  assert.equal(r.callSeat, null);
+  assert.equal(r.respondCall(r.p[2], "catch", r.rev), false);
+});
+test("escalating penalties allow an upgrade, never a downgrade", () => {
+  const r = table();
+  r.stacking = "escalating";
+  r.p[0].hand = [10, 2, 3];
+  r.p[1].hand = [11, 22, 1];
+  r.p[2].hand = [34, 23, 5];
+  r.move([10], false, 0);
+  assert.ok(r.fits(22));
+  assert.ok(r.fits(11));
+  r.move([11], false, 1, false, 2);
+  assert.equal(r.pending, 6);
+  assert.equal(r.activeColor, 2);
+  assert.throws(() => r.move([34], false, 2));
+  r.move([23], false, 3, false, 1);
+  assert.equal(r.pending, 10);
+  r.move([], false, 4);
+  assert.equal(r.p[0].hand.length, 12);
+  assert.equal(r.pending, 0);
+});
+test("bot upgrades a pending two to a four in escalating mode", () => {
+  const r = table();
+  r.stacking = "escalating";
+  r.p[0].hand = [10, 2, 3];
+  r.p[1].hand = [11, 14, 15];
+  r.p[1].bot = true;
+  r.move([10], false, 0);
+  r.tick(r.end);
+  assert.equal(r.pending, 6);
+  assert.equal(r.activeColor, 1);
 });

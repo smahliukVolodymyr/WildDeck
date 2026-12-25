@@ -1,5 +1,5 @@
 {
-  "name": "@barva/web",
+  "name": "@wild-deck/web",
   "private": true,
   "scripts": {
     "test": "tsx --test game.test.ts turns.test.ts storage.test.ts",
@@ -8,8 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
-    "@barva/game": "1.0.0",
-    "@netlify/blobs": "^11.1.15",
+    "@wild-deck/game": "1.0.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",

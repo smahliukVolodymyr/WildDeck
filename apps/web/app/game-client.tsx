@@ -19,8 +19,9 @@ import { TurnWheel } from "./components/turn-wheel";
 import { useCardMotion } from "./components/use-card-motion";
 import { useHandLayout } from "./components/use-hand-layout";
 import { RulesModal } from "./components/rules-modal";
-import { rank, color, wild } from "@barva/game/cards";
-import type { Room } from "@barva/game";
+import { Privacy } from "./components/privacy";
+import { rank, color, wild, canStack } from "@wild-deck/game/cards";
+import type { Room } from "@wild-deck/game";
 import { ThemeToggle } from "./theme-toggle";
 import { Avatar, avatars } from "./avatar";
 import { Logo } from "./logo";
@@ -34,7 +35,7 @@ export default function Home() {
   const language = english ? "en" : "uk";
   const t = ui[language];
   useEffect(() => {
-    setEnglish(localStorage.getItem("barva-language") === "en");
+    setEnglish(localStorage.getItem("wild-deck-language") === "en");
   }, []);
   useEffect(() => {
     document.documentElement.lang = language;
@@ -81,7 +82,7 @@ export default function Home() {
           body: JSON.stringify({
             action: action === "moveEmpty" ? "move" : action,
             id: code,
-            key: localStorage.getItem("barva:" + code),
+            key: localStorage.getItem("wild-deck:" + code),
             name,
             avatar,
             ...(action === "create" ? options : {}),
@@ -108,7 +109,7 @@ export default function Home() {
         last.current = data.rev;
       }
       if (action === "create") history.replaceState({}, "", "?room=" + data.id);
-      localStorage.setItem("barva:" + data.id, data.key);
+      localStorage.setItem("wild-deck:" + data.id, data.key);
       room(data.id);
       set(data);
     } catch {
@@ -121,10 +122,11 @@ export default function Home() {
   useEffect(() => {
     const code = new URLSearchParams(location.search).get("room") || "";
     room(code);
-    if (code && localStorage.getItem("barva:" + code)) void send("poll", code);
+    if (code && localStorage.getItem("wild-deck:" + code))
+      void send("poll", code);
   }, []);
   useEffect(() => {
-    if (!id || s || !localStorage.getItem("barva:" + id)) return;
+    if (!id || s || !localStorage.getItem("wild-deck:" + id)) return;
     const restore = () => void send("poll", id);
     window.addEventListener("online", restore);
     const timer = error === "offline" ? setInterval(restore, 5000) : undefined;
@@ -141,7 +143,7 @@ export default function Home() {
     const t = setInterval(
       refresh,
       s.phase === "play"
-        ? s.unoSeat != null
+        ? s.callSeat != null
           ? 450
           : 1500
         : s.phase === "win"
@@ -158,7 +160,7 @@ export default function Home() {
     host = s?.me === 0,
     playing = s?.phase === "play",
     choosing = ids.length > 0 && wild(ids[0]);
-  const openSeat = s?.unoSeat;
+  const openSeat = s?.callSeat;
   const selfCall = openSeat != null && openSeat === s?.me;
   const canDeclare =
     mine && ids.length > 0 && s?.hand.length === ids.length + 1;
@@ -172,7 +174,7 @@ export default function Home() {
           className="size-11 shrink-0"
           aria-label={english ? "Українська" : "English"}
           onClick={() => {
-            localStorage.setItem("barva-language", english ? "uk" : "en");
+            localStorage.setItem("wild-deck-language", english ? "uk" : "en");
             setEnglish(!english);
           }}
         >
@@ -196,10 +198,13 @@ export default function Home() {
               ))}
             </div>
             <h1>
-              {t.hero}
-              <br />
-              <strong>{t.highlight}</strong>
+              {t.hero} <strong>{t.highlight}</strong>
             </h1>
+            <p className="intro-copy">
+              {english
+                ? "Play Classic, go Advanced or choose your own mix of rules."
+                : "Грай у класику, спробуй розширений режим або налаштуй гру під себе."}
+            </p>
             <p>
               <Users size={18} /> {t.players} <span>•</span> {t.company}
             </p>
@@ -298,9 +303,14 @@ export default function Home() {
             </section>
           ) : playing ? (
             <>
-              <h2>
-                {mine ? t.yourTurn : t.turn(playerName(s.players[s.turn]))} ·{" "}
-                {s.left} {t.seconds}
+              <h2 className="turn-title">
+                <span title={playerName(s.players[s.turn])}>
+                  {mine ? t.yourTurn : t.turn(playerName(s.players[s.turn]))}
+                </span>
+                <span>
+                  {" "}
+                  · {s.left} {t.seconds}
+                </span>
               </h2>
               <div className="table">
                 <button
@@ -324,10 +334,15 @@ export default function Home() {
               <p role="status">
                 {openSeat != null
                   ? selfCall
-                    ? t.claimUno
-                    : t.missedUno(playerName(s.players[openSeat]))
+                    ? t.claimCall
+                    : t.missedCall(playerName(s.players[openSeat]))
                   : s.pending > 0 && mine
-                    ? t.pending(symbols[rank(s.top)], s.pending)
+                    ? t.pending(
+                        s.stacking === "escalating" && rank(s.top) === 10
+                          ? t.eitherPenalty
+                          : symbols[rank(s.top)],
+                        s.pending,
+                      )
                     : translate(s.note, english)}
               </p>
               <div
@@ -341,7 +356,7 @@ export default function Home() {
                   const selected = ids.includes(c),
                     ok =
                       s.pending > 0
-                        ? rank(c) === rank(s.top)
+                        ? canStack(c, s.top, s.stacking)
                         : ids.length && canCombine(ids[0], s)
                           ? rank(ids[0]) === rank(c)
                           : wild(c) ||
@@ -443,19 +458,19 @@ export default function Home() {
                 <button
                   className={
                     openSeat != null && !canDeclare
-                      ? "uno-alert"
+                      ? "call-alert"
                       : call
                         ? "on"
                         : ""
                   }
                   disabled={openSeat == null && !canDeclare}
                   onClick={() => {
-                    if (selfCall) void send("uno");
+                    if (selfCall) void send("declare");
                     else if (canDeclare) say(!call);
                     else if (openSeat != null) void send("catch");
                   }}
                 >
-                  {catching ? t.catchUno : t.last} {call ? "✓" : ""}
+                  {catching ? t.catchCall : t.last} {call ? "✓" : ""}
                 </button>
                 <button
                   className="primary"
@@ -472,7 +487,9 @@ export default function Home() {
             </>
           ) : (
             <>
-              <h1>🏆 {playerName(s.players[s.turn])}</h1>
+              <h1 className="winner" title={playerName(s.players[s.turn])}>
+                🏆 {playerName(s.players[s.turn])}
+              </h1>
               <p>{t.victory}</p>
               {host && (
                 <button className="primary" onClick={() => send("start")}>
@@ -492,6 +509,7 @@ export default function Home() {
         </button>
       )}
       <RulesModal dialog={dialog} t={t} />
+      {!s && <Privacy english={english} />}
     </>
   );
 }

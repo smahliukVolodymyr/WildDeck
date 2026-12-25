@@ -1,10 +1,10 @@
 ﻿const uk = {
-  title: "UNO Friends — карткова гра онлайн для 2–8 гравців",
+  title: "Wild Deck — карткова гра онлайн для 2–8 гравців",
   theme: "Перемкнути тему",
   rules: "Правила",
   close: "Закрити",
-  hero: "Злови свою",
-  highlight: "барву!",
+  hero: "Твоя гра.",
+  highlight: "Твої правила.",
   players: "2–8 гравців",
   company: "З друзями або ботами",
   joinTitle: "Вхід у кімнату",
@@ -23,7 +23,7 @@
   on: {
     combo: "Однакові разом",
     drawUntil: "До збігу",
-    stacking: "З накопиченням",
+    stacking: "Однакові карти",
   },
   join: "Приєднатися",
   create: "Створити кімнату",
@@ -42,10 +42,12 @@
   turn: (name: string) => "Ходить " + name,
   seconds: "с",
   draw: "Взяти",
-  last: "УНО!",
-  catchUno: "Спіймати!",
-  missedUno: (name: string) => name + " • залишилася одна карта!",
-  claimUno: "Залишилася одна карта! Натисни «УНО!»",
+  last: "Фініш!",
+  escalating: "Зі збільшенням",
+  eitherPenalty: "+2 або +4",
+  catchCall: "Спіймати!",
+  missedCall: (name: string) => name + " • залишилася одна карта!",
+  claimCall: "Залишилася одна карта! Натисни «Фініш!»",
   pending: (card: string, total: number) =>
     `Зіграй ${card} або візьми ${total}.`,
   play: "Зіграти",
@@ -77,8 +79,8 @@
       "Якщо дозволено, вибери по черзі карти одного значення й натисни «Зіграти». Ctrl не потрібен. Повторний дотик після паузи знімає вибір цієї та наступних карт.",
     ],
     [
-      "Коли сказати «УНО!»",
-      "Натисни «УНО!» перед ходом, що залишить одну карту, або одразу після. До наступного ходу суперники можуть натиснути «Спіймати!». Якщо вони швидші, ти добереш дві карти. Якщо ніхто не натиснув, штрафу немає.",
+      "Коли сказати «Фініш!»",
+      "Натисни «Фініш!» перед ходом, що залишить одну карту, або одразу після. До наступного ходу суперники можуть натиснути «Спіймати!». Якщо вони швидші, ти добереш дві карти. Якщо ніхто не натиснув, штрафу немає.",
     ],
     [
       "Добір і час",
@@ -111,16 +113,20 @@
       "Накопичення штрафів",
       "Відповідай однією +2 на +2 або +4 на +4, щоб передати суму далі. Якщо береш карти, добери весь штраф і пропусти хід.",
     ],
+    [
+      "Зі збільшенням",
+      "На +2 можна зіграти +2 або +4. Після +4 дозволена лише +4. Наприклад, +2, +4 і +4 дають штраф у 10 карт.",
+    ],
   ],
 };
 
 const en: typeof uk = {
-  title: "UNO Friends — Online card game for 2–8 players",
+  title: "Wild Deck — Online card game for 2–8 players",
   theme: "Switch theme",
   rules: "Rules",
   close: "Close",
-  hero: "Catch your",
-  highlight: "color!",
+  hero: "Your game.",
+  highlight: "Your rules.",
   players: "2–8 players",
   company: "With friends or bots",
   joinTitle: "Join a room",
@@ -135,7 +141,7 @@ const en: typeof uk = {
   on: {
     combo: "Matching ranks",
     drawUntil: "Until a match",
-    stacking: "Stacking on",
+    stacking: "Same rank",
   },
   join: "Join room",
   create: "Create room",
@@ -154,10 +160,12 @@ const en: typeof uk = {
   turn: (name) => name + "’s turn",
   seconds: "s",
   draw: "Draw",
-  last: "UNO!",
-  catchUno: "Catch!",
-  missedUno: (name: string) => name + " • one card left!",
-  claimUno: "One card left! Tap UNO!",
+  last: "Last!",
+  escalating: "Escalating",
+  eitherPenalty: "+2 or +4",
+  catchCall: "Catch!",
+  missedCall: (name: string) => name + " • one card left!",
+  claimCall: "One card left! Tap Last!",
   pending: (card, total) => `Play ${card} or draw ${total}.`,
   play: "Play",
   victory: "Winner!",
@@ -178,8 +186,8 @@ const en: typeof uk = {
       "When enabled, tap cards of the same rank in order, then tap Play. No Ctrl key needed. Tap again after a pause to remove a card and all later picks.",
     ],
     [
-      "Call UNO!",
-      "Tap UNO! before playing down to one card or immediately after. Opponents can tap Catch! until the next move. If they beat you, draw two. If nobody responds, there is no penalty.",
+      "Call Last!",
+      "Tap Last! before playing down to one card or immediately after. Opponents can tap Catch! until the next move. If they beat you, draw two. If nobody responds, there is no penalty.",
     ],
     [
       "Draw and pass",
@@ -211,6 +219,10 @@ const en: typeof uk = {
     [
       "Stacking",
       "Play a single +2 on +2 or +4 on +4 to pass the total along. Draw the full penalty and skip your turn if you cannot respond.",
+    ],
+    [
+      "Escalating",
+      "Play +2 or +4 on +2. After +4, only +4 is allowed. For example, +2, +4 and +4 add up to ten cards.",
     ],
   ],
 };

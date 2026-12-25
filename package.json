@@ -1,22 +1,28 @@
 {
-  "name": "uno-friends",
+  "name": "wild-deck",
   "private": true,
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @barva/web",
-    "build": "npm run build -w @barva/web",
-    "start": "npm run start -w @barva/web",
-    "test": "npm run test -w @barva/web",
+    "dev": "npm run dev -w @wild-deck/web --",
+    "build": "npm run build -w @wild-deck/web",
+    "start": "npm run start -w @wild-deck/web --",
+    "test": "npm run test -w @wild-deck/web",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:browser": "node tests/browser.mjs && node tests/controls.mjs && node tests/layout.mjs",
     "demo": "node tests/demo.mjs",
-    "test:catch": "node tests/catch.mjs"
+    "test:catch": "node tests/catch.mjs",
+    "test:rematches": "node tests/rematches.mjs",
+    "tunnel": "node scripts/tunnel.mjs",
+    "tunnel:check": "node scripts/tunnel.mjs --check",
+    "test:all": "npm test && npm run test:browser && npm run test:catch && npm run test:rematches",
+    "preview": "npm run build && npm start"
   },
   "devDependencies": {
+    "node": "24.24.0",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3"
   }

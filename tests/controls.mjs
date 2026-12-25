@@ -32,11 +32,17 @@ try {
       note: "",
     };
     const moves = [];
-    await page.addInitScript(() => localStorage.setItem("barva:test", "test"));
+    await page.addInitScript(() =>
+      localStorage.setItem("wild-deck:test", "test"),
+    );
     await page.route("**/api", async (route) => {
       const body = route.request().postDataJSON();
       if (body.action === "move") {
         moves.push(body.ids);
+        if (moves.length === 2) {
+          state.top = body.ids[0];
+          state.hand = state.hand.slice(1);
+        }
         state.rev++;
       }
       await route.fulfill({ json: state });
@@ -76,11 +82,25 @@ try {
     await page.waitForSelector("[data-card='1'][aria-pressed='false']");
     assert.deepEqual(moves, [[1, 13]]);
     if (touch) {
-      await first.tap();
-      await first.tap();
+      // A real double tap stays at one point while the selected card lifts.
+      const box = await first.boundingBox();
+      const x = Math.round(box.x + box.width / 2),
+        y = Math.round(box.y + box.height / 2);
+      await page.touchscreen.tap(x, y);
+      await page.touchscreen.tap(x, y);
     } else await first.dblclick();
-    await page.waitForSelector("[data-card='1'][aria-pressed='false']");
+    await first.waitFor({ state: "detached" });
     assert.deepEqual(moves, [[1, 13], [1]]);
+    await page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .some(
+          (a) =>
+            a.effect?.target?.classList.contains("drag-card") &&
+            a.effect.getTiming().duration >= 900,
+        ),
+    );
+    await page.locator(".drag-card").first().waitFor({ state: "detached" });
     console.log("Guide and controls passed", touch ? "touch" : "mouse");
   }
 } finally {

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: uno-friends
+    name: wild-deck
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile

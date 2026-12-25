@@ -53,10 +53,30 @@ function flight(
   const lift = settle ? 3 : Math.min(58, Math.hypot(dx, dy) * 0.21);
   const pose = (x: number, y: number, rot: number, size: number) =>
     `translate3d(${x}px,${y}px,0) rotate(${rot * tilt}deg) scale(${size})`;
+
+  if (!settle)
+    return [
+      {
+        transform: pose(dx, dy, 0, scale),
+        easing: "cubic-bezier(.2,.52,.48,.86)",
+      },
+      {
+        offset: 0.46,
+        transform: pose(
+          dx * 0.28 + tilt * lift * 0.22,
+          dy * 0.28 - lift * 0.48,
+          5,
+          1.06,
+        ),
+        easing: "cubic-bezier(.22,.55,.3,1)",
+      },
+      { offset: 0.86, transform: pose(0, 0, -0.6, 0.995), easing: "ease-out" },
+      { transform: pose(0, 0, 0, 1) },
+    ];
   return [
     {
       offset: 0,
-      transform: pose(dx, dy, settle ? -5 : 0, scale),
+      transform: pose(dx, dy, -5, scale),
       easing: "cubic-bezier(.31,.04,.62,.64)",
     },
     {
@@ -64,8 +84,8 @@ function flight(
       transform: pose(
         dx * 0.52 + tilt * lift * 0.25,
         dy * 0.52 - lift,
-        settle ? 1 : 8,
-        settle ? 1.02 : 1.1,
+        1,
+        1.02,
       ),
       easing: "cubic-bezier(.28,.42,.44,1)",
     },
@@ -81,6 +101,44 @@ export function useCardMotion(s: State | undefined) {
   const release = useRef<(() => void) | undefined>(undefined);
   const suppress = useRef(false);
   const dropPoint = useRef<Point | undefined>(undefined);
+
+  // Start the visible flight on input. The server still owns the move.
+  const pending = useRef<{
+    id: number;
+    source: HTMLElement;
+    clone: HTMLElement;
+    animation: Animation;
+    from: Point;
+    scale: number;
+  } | null>(null);
+  function cancelLaunch() {
+    const p = pending.current;
+    if (!p) return;
+    p.animation.cancel();
+    p.clone.remove();
+    p.source.style.removeProperty("visibility");
+    pending.current = null;
+  }
+  useEffect(() => cancelLaunch, []);
+  function launch(id: number) {
+    if (dropPoint.current || reduced()) return;
+    const source = board.current?.querySelector<HTMLElement>(
+      '[data-card="' + id + '"]',
+    );
+    const face = source?.querySelector<HTMLElement>(".card");
+    const top = board.current?.querySelector<HTMLElement>(".table > .card");
+    if (!source || !face || !top) return;
+    cancelLaunch();
+    const from = center(face),
+      scale = face.offsetWidth / top.offsetWidth;
+    const clone = floatingCard(face, top);
+    const animation = clone.animate(flight(from, center(top), scale, false), {
+      duration: playDuration,
+      fill: "both",
+    });
+    source.style.visibility = "hidden";
+    pending.current = { id, source, clone, animation, from, scale };
+  }
   function capture() {
     const root = board.current;
     if (!root) return;
@@ -112,6 +170,11 @@ export function useCardMotion(s: State | undefined) {
     const root = board.current,
       old = previous.current,
       drop = dropPoint.current;
+
+    const preview = pending.current;
+    const elapsed =
+      preview?.id === s?.top ? Number(preview?.animation.currentTime ?? 0) : 0;
+    cancelLaunch();
     previous.current = s;
     dropPoint.current = undefined;
     if (
@@ -182,6 +245,7 @@ export function useCardMotion(s: State | undefined) {
         top.style.animation = "none";
         const dragged = !!(local && drop);
         const duration = dragged ? 230 : playDuration;
+        const progress = Math.min(elapsed, duration - 1);
         const group =
           local && !dragged
             ? [...starts.current.entries()]
@@ -200,7 +264,7 @@ export function useCardMotion(s: State | undefined) {
             prior,
             [{ opacity: 1 }, { opacity: 0 }],
             135,
-            duration * 0.78,
+            duration * 0.78 - progress,
           );
           fade.onfinish = () => prior.remove();
         }
@@ -214,14 +278,18 @@ export function useCardMotion(s: State | undefined) {
             stagger * i,
           ),
         );
-        hold(top, duration + delay);
+        hold(top, duration + delay - progress);
         transfer(
           top,
           top,
-          from,
-          local ? local.width / top.offsetWidth : 0.46,
+          progress && preview ? preview.from : from,
+          progress && preview
+            ? preview.scale
+            : local
+              ? local.width / top.offsetWidth
+              : 0.46,
           duration,
-          delay,
+          delay - progress,
           dragged,
         );
       }
@@ -345,5 +413,5 @@ export function useCardMotion(s: State | undefined) {
     button.addEventListener("lostpointercapture", cleanup);
     window.addEventListener("blur", cleanup);
   }
-  return { board, capture, begin, suppress, dropPoint };
+  return { board, capture, begin, suppress, launch, cancelLaunch };
 }

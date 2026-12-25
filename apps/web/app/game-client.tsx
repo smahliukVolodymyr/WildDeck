@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   BookOpen,
+  House,
   Copy,
   Plus,
   ArrowRight,
@@ -79,6 +80,7 @@ export default function Home() {
     if (busy.current || (poll && polling.current)) return;
     if (poll) polling.current = true;
     if (!poll) busy.current = true;
+    if (action === "move" && cards.length === 1) motion.launch(cards[0]);
     const n = ++seq.current;
     try {
       const data = await (
@@ -101,6 +103,8 @@ export default function Home() {
         })
       ).json();
       if (n !== seq.current) return;
+      if (!poll && (data.error || data.rev === last.current))
+        motion.cancelLaunch();
       if (data.error) {
         msg(data.error);
         return;
@@ -118,6 +122,7 @@ export default function Home() {
       room(data.id);
       set(data);
     } catch {
+      if (!poll) motion.cancelLaunch();
       if (n === seq.current) msg("offline");
     } finally {
       if (poll) polling.current = false;
@@ -259,7 +264,12 @@ export default function Home() {
           <div className="room-meta">
             <RuleSummary state={s} t={t} />
           </div>
-          <PlayerRoster state={s} playerName={playerName} you={t.you} />
+          <PlayerRoster
+            state={s}
+            playerName={playerName}
+            you={t.you}
+            cardCount={t.cardCount}
+          />
           {s.phase === "lobby" ? (
             <section className="box lobby">
               <h2>{t.lobby}</h2>
@@ -312,7 +322,7 @@ export default function Home() {
           ) : playing ? (
             <>
               <h2 className="turn-title">
-                <span title={playerName(s.players[s.turn])}>
+                <span>
                   {mine ? t.yourTurn : t.turn(playerName(s.players[s.turn]))}
                 </span>
                 <span>
@@ -502,15 +512,19 @@ export default function Home() {
             </>
           ) : (
             <>
-              <h1 className="winner" title={playerName(s.players[s.turn])}>
-                🏆 {playerName(s.players[s.turn])}
-              </h1>
+              <h1 className="winner">🏆 {playerName(s.players[s.turn])}</h1>
               <p>{t.victory}</p>
-              {host && (
-                <button className="primary" onClick={() => send("start")}>
-                  {t.rematch}
+              <div className="actions">
+                <button onClick={() => window.location.assign("/")}>
+                  <House size={18} aria-hidden="true" />
+                  {t.home}
                 </button>
-              )}
+                {host && (
+                  <button className="primary" onClick={() => send("start")}>
+                    {t.rematch}
+                  </button>
+                )}
+              </div>
             </>
           )}
         </article>

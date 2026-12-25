@@ -47,6 +47,7 @@ try {
           state.hand = state.hand.filter((c) => !body.ids.includes(c));
         }
         if (moves.length === 2) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
           state.top = body.ids[0];
           state.hand = state.hand.slice(1);
         }
@@ -101,6 +102,8 @@ try {
       await page.touchscreen.tap(x, y);
       await page.touchscreen.tap(x, y);
     } else await first.dblclick();
+    await page.locator(".drag-card").first().waitFor();
+    assert.equal(await first.count(), 1);
     await first.waitFor({ state: "detached" });
     assert.deepEqual(moves, [[1, 13], [1]]);
     await page.waitForFunction(() =>
@@ -142,6 +145,39 @@ try {
     } else await wild.dblclick();
     await picker.waitFor();
     assert.deepEqual(moves.at(-1), [11]);
+
+    assert.match(
+      await page.locator(".people b").last().getAttribute("title"),
+      /Guest.*7/,
+    );
+    assert.equal(
+      await page.locator(".turn-title [title],.turn-wheel[title]").count(),
+      0,
+    );
+    for (const me of [0, 1]) {
+      Object.assign(state, {
+        phase: "win",
+        turn: 1,
+        me,
+        choosingColor: false,
+        rev: state.rev + 1,
+      });
+      await page.goto(new URL("/?room=test", page.url()).href);
+      await page.locator(".winner").waitFor();
+      assert.equal(
+        await page
+          .locator(".winner")
+          .evaluate((el) => el.closest("[title]") === null),
+        true,
+      );
+      assert.equal(
+        await page.locator(".actions .primary").count(),
+        me === 0 ? 1 : 0,
+      );
+      await tap(page.locator(".actions button").first());
+      await page.locator("#preset").waitFor();
+      assert.equal(new URL(page.url()).search, "");
+    }
     console.log("Guide and controls passed", touch ? "touch" : "mouse");
   }
 } finally {

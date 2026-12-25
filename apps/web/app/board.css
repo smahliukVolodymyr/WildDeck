@@ -319,3 +319,27 @@ body:has(.board) header {
     padding-inline: 10px;
   }
 }
+
+.board .people b {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: help;
+  font-variant-numeric: tabular-nums;
+}
+.board .people b svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+  transform: rotate(-10deg);
+}
+@media (max-width: 380px) {
+  .board .people div {
+    padding-inline: 2px;
+    column-gap: 2px;
+  }
+  .board .people b {
+    font-size: 11px;
+    gap: 1px;
+  }
+}

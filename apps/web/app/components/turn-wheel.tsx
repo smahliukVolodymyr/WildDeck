@@ -44,7 +44,6 @@ export function TurnWheel({
       role="img"
       className="turn-wheel"
       aria-label={description}
-      title={description}
       data-reverse={!clockwise}
       data-urgent={duration === 30 && left <= 5}
     >

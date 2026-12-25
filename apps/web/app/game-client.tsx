@@ -120,8 +120,10 @@ export default function Home() {
         return;
       }
       if (!poll || last.current !== data.rev || error === "offline") msg("");
-      if (last.current !== data.rev) {
+      // A catch changes the recipient's hand without starting a new turn.
+      if (last.current !== data.rev || s?.callSeat !== data.callSeat)
         motion.capture();
+      if (last.current !== data.rev) {
         lastTap.current = null;
         pick(data.drawnCard != null ? [data.drawnCard] : []);
         say(data.me === data.turn && !!data.calledBeforeColor);
@@ -184,6 +186,7 @@ export default function Home() {
   const selfCall = openSeat != null && openSeat === s?.me;
   const canDeclare =
     mine &&
+    openSeat == null &&
     (choosing
       ? s?.hand.length === 1
       : ids.length > 0 && s?.hand.length === ids.length + 1);
@@ -349,7 +352,7 @@ export default function Home() {
                     send("moveEmpty");
                   }}
                 >
-                  {motion.dealing ? (
+                  {motion.dealing && !(mine && s.pending) ? (
                     <span
                       className="deal-progress"
                       role="status"
@@ -391,6 +394,14 @@ export default function Home() {
                       : t.choosing(playerName(s.players[s.turn]))}
                     {s.colorCount > 1 &&
                       ` · ${symbols[rank(s.top)]} × ${s.colorCount}`}
+                  </>
+                ) : motion.dealing?.caught ? (
+                  <>
+                    {t.caught(
+                      playerName(s.players[motion.dealing.seat]),
+                      motion.dealing.count,
+                    )}
+                    {mine && s.pending > 0 && t.stillPending(s.pending)}
                   </>
                 ) : openSeat != null ? (
                   selfCall ? (
@@ -473,6 +484,7 @@ export default function Home() {
                         lastTap.current = quick
                           ? { card: c, time: now, group }
                           : null;
+                        if (s.drawnCard === c) return;
                         say(false);
                         pick(
                           selected

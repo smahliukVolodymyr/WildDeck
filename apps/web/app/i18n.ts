@@ -1,4 +1,4 @@
-﻿const uk = {
+const uk = {
   title: "Wild Deck — карткова гра онлайн для 2–8 гравців",
   theme: "Перемкнути тему",
   rules: "Правила",
@@ -43,6 +43,9 @@
   seconds: "с",
   draw: "Взяти",
   dealing: (name: string, n: number) => name + " добирає карт: " + n,
+  caught: (name: string, n: number) =>
+    name + " • штраф +" + n + " без пропуску ходу",
+  stillPending: (n: number) => " · Тобі ще +" + n,
   pass: "Пас",
   drawn: "Зіграй щойно взяту карту або натисни «Пас».",
   last: "Фініш!",
@@ -86,11 +89,11 @@
     ],
     [
       "Коли сказати «Фініш!»",
-      "Натисни «Фініш!» перед ходом, що залишить одну карту, або одразу після. До наступного ходу суперники можуть натиснути «Спіймати!». Якщо вони швидші, ти добереш дві карти. Якщо ніхто не натиснув, штрафу немає.",
+      "Натисни «Фініш!» перед ходом, що залишить одну карту, або одразу після. До наступного ходу суперники можуть натиснути «Спіймати!». Якщо вони швидші, ти добереш дві карти. Цей штраф не пропускає хід і не скасовує дію +2 чи +4.",
     ],
     [
       "Добір і час",
-      "Натисни «Взяти». Якщо карта підходить, можеш одразу зіграти лише її або натиснути «Пас». Інакше хід переходить далі. Після штрафу або 30 секунд бездіяльності хід завершується. Повторного добору немає.",
+      "Натисни «Взяти». Якщо карта підходить, можеш одразу зіграти лише її або натиснути «Пас». Інакше хід переходить далі. Добір за +2, +4 або через 30 секунд бездіяльності завершує хід. Повторного добору немає.",
     ],
   ],
   effects: [
@@ -167,6 +170,8 @@ const en: typeof uk = {
   seconds: "s",
   draw: "Draw",
   dealing: (name: string, n: number) => name + " draws " + n,
+  caught: (name: string, n: number) => name + " • Penalty +" + n + ", no skip",
+  stillPending: (n: number) => " · You still face +" + n,
   pass: "Pass",
   drawn: "Play the card you just drew or tap Pass.",
   last: "Last!",
@@ -202,11 +207,11 @@ const en: typeof uk = {
     ],
     [
       "Call Last!",
-      "Tap Last! before playing down to one card or immediately after. Opponents can tap Catch! until the next move. If they beat you, draw two. If nobody responds, there is no penalty.",
+      "Tap Last! before playing down to one card or immediately after. Opponents can tap Catch! until the next move. If they beat you, draw two. A catch does not skip a turn or cancel a +2 or +4.",
     ],
     [
       "Draw and pass",
-      "Tap Draw. If the card fits, play just that card or tap Pass. Otherwise your turn ends. A penalty or 30 seconds of inactivity ends your turn. You never draw twice.",
+      "Tap Draw. If the card fits, play just that card or tap Pass. Otherwise your turn ends. Drawing for +2, +4 or a timeout ends your turn. You never draw twice.",
     ],
   ],
   effects: [

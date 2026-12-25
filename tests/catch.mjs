@@ -47,6 +47,11 @@ try {
     }
     assert.notEqual(state.callSeat, null);
     const target = state.callSeat;
+    const catcher = 1 - target;
+    const pollSeats = () =>
+      Promise.all(keys.map((key) => api({ action: "poll", id, key })));
+    const before = await pollSeats();
+    assert.equal(before[target].hand.length, 1);
     const pages = await Promise.all(
       keys.map(async (token) => {
         const page = await browser.newPage({
@@ -73,6 +78,36 @@ try {
     assert.equal(result.players[target].count, catchFirst ? 3 : 1);
     assert.equal(result.turn, state.turn);
     assert.equal(result.callSeat, null);
+    const after = await pollSeats();
+    assert.deepEqual(after[catcher].hand, before[catcher].hand);
+    assert.equal(after[target].hand[0], before[target].hand[0]);
+    assert.equal(after[target].hand.length, catchFirst ? 3 : 1);
+    for (const [seat, page] of pages.entries()) {
+      assert.equal(after[seat].deadline, before[seat].deadline);
+      assert.equal(after[seat].turn, before[seat].turn);
+      assert.equal(after[seat].pending, before[seat].pending);
+      assert.deepEqual(
+        await page
+          .locator(".hand button")
+          .evaluateAll((buttons) =>
+            buttons.map((button) => Number(button.dataset.card)),
+          ),
+        after[seat].hand,
+      );
+      assert.deepEqual(
+        (await page.locator(".people b").allTextContents()).map(Number),
+        after.map((view) => view.hand.length),
+      );
+      const note = await page.locator('p[role="status"]').innerText();
+      assert.ok(note.includes(before[target].players[target].name));
+      assert.match(note, catchFirst ? /\+2/ : /Фініш!/);
+    }
+    // A stale catch cannot penalize either player a second time.
+    await api({ action: "catch", id, key: keys[catcher], rev: state.rev });
+    assert.deepEqual(
+      (await pollSeats()).map((v) => v.hand),
+      after.map((v) => v.hand),
+    );
     for (const p of pages) await p.close();
     console.log(catchFirst ? "Catch +2 verified" : "Late last call verified");
   }

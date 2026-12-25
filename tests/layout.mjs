@@ -5,6 +5,36 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ reducedMotion: "reduce" });
+  const url = process.env.GAME_URL || "http://localhost:3000";
+  await page.goto(url);
+  await page.locator(".site-footer").waitFor();
+  for (const [width, height] of [
+    [768, 1024],
+    [1024, 600],
+    [1280, 640],
+    [1366, 768],
+    [1440, 822],
+    [1536, 864],
+    [1707, 912],
+    [1920, 1080],
+    [2560, 1440],
+    [3200, 1800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const sizes = await page.evaluate(() => ({
+      bottom: document.querySelector(".site-footer").getBoundingClientRect()
+        .bottom,
+      scrollHeight: document.documentElement.scrollHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    assert.ok(
+      Math.abs(sizes.bottom - height) < 1 &&
+        sizes.scrollHeight <= height &&
+        sizes.scrollWidth <= width,
+      JSON.stringify({ width, height, ...sizes }),
+    );
+  }
+  console.log("Home footer and viewport passed at 10 sizes");
   await page.addInitScript(() =>
     localStorage.setItem("wild-deck:demo", "demo"),
   );
@@ -34,10 +64,7 @@ try {
   await page.route("**/api", (r) => r.fulfill({ json: game }));
   for (const count of [2, 24]) {
     game.hand = Array.from({ length: count }, (_, i) => i);
-    await page.goto(
-      new URL("/?room=demo", process.env.GAME_URL || "http://localhost:3000")
-        .href,
-    );
+    await page.goto(new URL("/?room=demo", url).href);
     await page.locator(".hand button").first().waitFor();
     for (const [width, height] of [
       [320, 568],
@@ -47,7 +74,10 @@ try {
       [768, 1024],
       [844, 390],
       [1280, 678],
+      [1536, 855],
+      [1707, 912],
       [1920, 1080],
+      [2560, 1440],
     ]) {
       await page.setViewportSize({ width, height });
       const result = await page.evaluate(async () => {
@@ -85,6 +115,7 @@ try {
               rect(actions).left + rect(actions).right - box.left - box.right,
             ) / 2,
           bottom: rect(actions).bottom,
+          scrollHeight: document.documentElement.scrollHeight,
         };
       });
       const [l, r] = result.start,
@@ -95,13 +126,15 @@ try {
           Math.abs(a - b),
           Math.abs(l - b),
           result.center,
-        ) < 1.2 && result.bottom <= height,
+        ) < 1.2 &&
+          result.bottom <= height &&
+          result.scrollHeight <= height,
         JSON.stringify({ width, count, ...result }),
       );
     }
   }
   console.log(
-    "Symmetry passed: 2 and 24 cards, both scroll ends, 8 viewport sizes",
+    "Symmetry passed: 2 and 24 cards, both scroll ends, 11 viewport sizes",
   );
 } finally {
   await browser.close();

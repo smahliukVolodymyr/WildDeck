@@ -73,8 +73,16 @@ button:disabled {
 svg {
   flex: none;
 }
+body:has(> .site-footer) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+body:has(> .site-footer) > :is(header, main) {
+  width: 100%;
+}
 main {
-  min-height: 78vh;
+  flex: 1 0 auto;
   gap: 50px;
 }
 .intro {
@@ -710,13 +718,12 @@ dialog::backdrop {
     grid-template-columns: minmax(0, auto) auto;
   }
 }
-@media (min-width: 851px) and (max-height: 820px) {
+@media (min-width: 851px) and (max-height: 850px) {
   body:has(.intro) header {
     padding-block: 12px;
   }
   main:has(.intro) {
     padding-block: 6px;
-    min-height: calc(100dvh - 133px);
   }
   main .box {
     padding: 20px 26px;
@@ -739,8 +746,41 @@ dialog::backdrop {
     padding: 8px;
   }
 }
+@media (min-width: 851px) and (max-height: 680px) {
+  body:has(.intro) header,
+  main:has(.intro),
+  .site-footer {
+    padding-block: 4px;
+  }
+  main .box {
+    padding-block: 12px;
+  }
+  main .box > label,
+  main .rule-settings,
+  main .box .primary {
+    margin-top: 5px;
+  }
+  main .box h2 {
+    margin-bottom: 4px;
+    font-size: 24px;
+  }
+  main .box input,
+  main .box .primary {
+    padding-block: 9px;
+  }
+  .intro .fan {
+    margin-top: 0;
+    scale: 0.86;
+  }
+  .intro h1 {
+    font-size: clamp(36px, 4vw, 52px);
+  }
+}
 @media (max-width: 850px) {
   .intro h1 {
     margin-top: 20px;
+  }
+  .site-footer {
+    padding-block: 8px;
   }
 }

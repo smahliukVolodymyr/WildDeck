@@ -174,6 +174,25 @@ try {
     await picker.waitFor();
     assert.deepEqual(moves.at(-1), [144]);
 
+    // A tap on the only playable card must not undo automatic selection.
+    Object.assign(state, {
+      top: 36,
+      activeColor: 3,
+      hand: [1, 2, 38],
+      drawnCard: 38,
+      choosingColor: false,
+      rev: state.rev + 1,
+    });
+    await page.reload();
+    const mint = page.locator("[data-card='38']");
+    await tap(mint);
+    assert.equal(await mint.getAttribute("aria-pressed"), "true");
+    const played = page.waitForRequest(
+      (r) => r.url().endsWith("/api") && r.postDataJSON().action === "move",
+    );
+    await tap(page.locator(".actions .primary"));
+    assert.deepEqual((await played).postDataJSON().ids, [38]);
+
     Object.assign(state, {
       hand: [1, 2, 11],
       drawnCard: 11,

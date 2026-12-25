@@ -103,6 +103,7 @@ export function useCardMotion(s: State | undefined) {
   const [dealing, setDealing] = useState<{
     seat: number;
     count: number;
+    caught: boolean;
   } | null>(null);
   const board = useRef<HTMLElement>(null);
   const previous = useRef<State | undefined>(undefined);
@@ -191,7 +192,7 @@ export function useCardMotion(s: State | undefined) {
       !s ||
       s.phase !== "play" ||
       old?.phase !== "play" ||
-      s.rev === old.rev
+      (s.rev === old.rev && s.callSeat === old.callSeat)
     )
       return;
 
@@ -201,11 +202,12 @@ export function useCardMotion(s: State | undefined) {
     const step = Math.min(380, 3000 / Math.max(1, count));
     const timers: number[] = [];
     if (count) {
-      setDealing({ seat, count });
+      const caught = old.callSeat === seat && old.rev === s.rev;
+      setDealing({ seat, count, caught });
       timers.push(
         window.setTimeout(
           () => setDealing(null),
-          Math.max(1250, step * count + 150),
+          Math.max(caught ? 2400 : 1250, step * count + 150),
         ),
       );
     } else setDealing(null);
@@ -421,7 +423,7 @@ export function useCardMotion(s: State | undefined) {
     window.addEventListener("resize", clear);
     hand?.addEventListener("scroll", clearHand, { passive: true });
     return clear;
-  }, [s?.rev, s?.phase]);
+  }, [s?.rev, s?.phase, s?.callSeat]);
   useEffect(() => () => release.current?.(), [s?.rev, s?.phase]);
   function begin(e: PointerEvent<HTMLButtonElement>, play: () => void) {
     if (e.button !== 0 || !e.isPrimary || release.current) return;

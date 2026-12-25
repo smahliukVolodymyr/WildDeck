@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { Room, player } from "@wild-deck/game";
 import { POST } from "./app/api/route";
+import { registerRoom } from "./server/rooms";
 import { translate } from "./app/messages";
 test("eight seats, timeout and privacy", () => {
   const r = new Room();
@@ -40,6 +41,109 @@ test("bots finish with all cards accounted for", () => {
     );
   }
 });
+
+function fixture(hands: number[][], top: number, draws: number[], bot = -1) {
+  const r = new Room();
+  hands.forEach((_, seat) => r.add(player(String(seat), seat, seat === bot)));
+  r.start(0);
+  r.p.forEach((p, i) => (p.hand = [...hands[i]]));
+  r.pile = [top];
+  const taken = new Set([top, ...hands.flat(), ...draws]);
+  r.deck = Array.from({ length: 148 }, (_, i) => i)
+    .filter((c) => !taken.has(c))
+    .concat([...draws].reverse());
+  return r;
+}
+function checkDeck(r: Room) {
+  const cards = [...r.pile, ...r.deck, ...r.p.flatMap((p) => p.hand)];
+  assert.equal(cards.length, 148);
+  assert.equal(new Set(cards).size, 148);
+}
+test("bots and humans always lose their turn after paying a draw penalty, even when the first draw fits", () => {
+  for (const bot of [false, true])
+    for (const stacking of [false, true, "escalating"] as const)
+      for (const drawUntil of [false, true])
+        for (const dir of [-1, 1])
+          for (const cards of [
+            [10],
+            [11],
+            [10, 22, 34, 46],
+            [11, 23, 35, 47],
+          ]) {
+            const target = dir === 1 ? 1 : 2;
+            const r = fixture(
+              [
+                [...cards, 5, 6],
+                [13, 14],
+                [15, 16],
+              ],
+              0,
+              [144, 145],
+              bot ? target : -1,
+            );
+            r.dir = dir;
+            r.drawUntil = drawUntil;
+            r.stacking = stacking;
+            r.combo = true;
+            const amount = cards.length * (cards[0] === 10 ? 2 : 4);
+            r.move(cards, false, 1, false, 3);
+            if (stacking) {
+              assert.equal(r.turn, target);
+              assert.equal(r.pending, amount);
+              if (bot) r.tick(r.end);
+              else r.move([], false, 2);
+            }
+            assert.equal(r.turn, 3 - target);
+            assert.equal(r.p[target].hand.length, 2 + amount);
+            assert.equal(r.p[target].hand[2], 144);
+            assert.equal(r.drawnCard, null);
+            assert.equal(r.pending, 0);
+            checkDeck(r);
+          }
+});
+test("mint matches, color changes and +4 are playable after voluntary draw, but never after timeout", () => {
+  for (const bot of [false, true])
+    for (const drawUntil of [false, true])
+      for (const card of [37, 144, 11]) {
+        const r = fixture(
+          [
+            [1, 2],
+            [13, 14],
+            [15, 16],
+          ],
+          36,
+          drawUntil ? [25, card] : [card],
+          bot ? 0 : -1,
+        );
+        r.drawUntil = drawUntil;
+        if (bot) r.tick(r.end);
+        else r.move([], false, r.end - 1);
+        assert.equal(r.turn, 0);
+        assert.equal(r.drawnCard, card);
+        assert.equal(r.view(r.p[1]).drawnCard, null);
+        assert.equal(r.current.hand.length, drawUntil ? 4 : 3);
+        if (bot) r.tick(r.end);
+        else r.move([card], false, r.end - 1, false, 3);
+        assert.equal(r.top, card);
+        assert.equal(r.turn, card === 11 ? 2 : 1);
+        assert.equal(r.p[1].hand.length, card === 11 ? 6 : 2);
+        checkDeck(r);
+        const expired = fixture(
+          [
+            [1, 2],
+            [13, 14],
+          ],
+          36,
+          [card],
+        );
+        expired.drawUntil = drawUntil;
+        expired.tick(expired.end);
+        assert.equal(expired.turn, 1);
+        assert.equal(expired.drawnCard, null);
+        assert.deepEqual(expired.p[0].hand, [1, 2, card]);
+        checkDeck(expired);
+      }
+});
 const api = async (body: object) =>
   (
     await POST(
@@ -65,6 +169,60 @@ test("join, reload, reject duplicate move", async () => {
     assert.equal(passed.hand.length, 8);
   }
   assert.equal((await api({ id, key: b.key, action: "poll" })).turn, 1);
+});
+test("API catch penalizes only the unannounced bot once and preserves the next player's pending +4", async () => {
+  const now = Date.now();
+  const r = fixture(
+    [
+      [11, 12],
+      [1, 2],
+      [3, 4],
+    ],
+    0,
+    [144, 145, 146, 147, 5, 6],
+    0,
+  );
+  const id = registerRoom(r, now);
+  r.stacking = true;
+  r.move([11], false, now, false, 3);
+  const { rev, end } = r;
+  const request = { id, action: "catch", key: r.p[1].key, rev };
+  const caught = await api(request);
+  assert.deepEqual(caught.hand, [1, 2]);
+  assert.equal(caught.callSeat, null);
+  assert.equal(caught.turn, 1);
+  assert.equal(caught.deadline, end);
+  assert.equal(caught.pending, 4);
+  assert.equal(caught.players[0].count, 3);
+  await api(request);
+  await api({ ...request, key: r.p[2].key });
+  assert.deepEqual(r.p[0].hand, [12, 144, 145]);
+  const paid = await api({ ...request, action: "move", ids: [], rev: r.rev });
+  assert.deepEqual(paid.hand, [1, 2, 146, 147, 5, 6]);
+  assert.equal(paid.turn, 2);
+  checkDeck(r);
+});
+test("a bot caught after skipping the opponent keeps its separate follow-up turn", () => {
+  const r = fixture(
+    [
+      [8, 1],
+      [2, 3],
+    ],
+    0,
+    [4, 5],
+    0,
+  );
+  r.move([8], false, 1);
+  const deadline = r.end;
+  assert.equal(r.turn, 0);
+  assert.ok(r.respondCall(r.p[1], "catch", r.rev));
+  assert.equal(r.end, deadline);
+  assert.equal(r.turn, 0);
+  assert.deepEqual(r.p[0].hand, [1, 4, 5]);
+  assert.deepEqual(r.p[1].hand, [2, 3]);
+  r.tick(deadline);
+  assert.equal(r.top, 1);
+  checkDeck(r);
 });
 test("bot names avoid collisions and only the host can remove a bot before a human seat", async () => {
   const { id, key } = await api({ action: "create", name: "Бот 1", avatar: 0 });

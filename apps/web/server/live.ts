@@ -75,17 +75,22 @@ function accept(socket: WebSocket, ip: string) {
         typeof key !== "string"
       )
         return socket.close(1008);
-      const r = findRoom(id, Date.now());
+      const now = Date.now();
+      const r = findRoom(id, now);
       const p = r?.p.find((p) => !p.bot && p.key === key);
       if (!p) return socket.close(1008);
       const peers = channels.get(id) ?? new Map<WebSocket, string>();
       if ([...peers.values()].filter((seat) => seat === key).length >= 8)
         return socket.close(1008);
+      // A room without sockets may have missed a deadline.
+      const before = revision(r);
+      r.tick(now);
+      if (before !== revision(r)) publish(id, r);
       clearTimeout(authTimeout);
       session = { id, key };
       peers.set(socket, key);
       channels.set(id, peers);
-      setConnected(id, true, Date.now());
+      setConnected(id, true, now);
       send(socket, snapshot(id, r, p));
       return;
     }

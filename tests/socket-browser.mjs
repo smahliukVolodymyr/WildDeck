@@ -87,7 +87,12 @@ try {
   const attempts = [];
   await restore.route("**/api", (route) => {
     attempts.push(Date.now());
-    if (attempts.length > 2)
+    if (attempts.length > 3)
+      return route.fulfill({
+        status: 400,
+        json: { expired: "room", error: "Кімната недоступна" },
+      });
+    if (attempts.length === 3)
       return route.fulfill({ json: { ...seat, live: false } });
     return route.fulfill({
       status: 429,
@@ -106,6 +111,22 @@ try {
   await restore.locator(".error").waitFor({ state: "hidden" });
   assert.equal(attempts.length, 3);
   assert.ok(attempts.slice(1).every((at, i) => at - attempts[i] >= 950));
+  await restore.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await restore.getByText(/Room unavailable/).waitFor();
+  await restore.locator("#nick").waitFor();
+  assert.equal(new URL(restore.url()).search, "");
+  assert.equal(
+    await restore.evaluate(
+      (id) => localStorage.getItem("wild-deck:" + id),
+      seat.id,
+    ),
+    null,
+  );
+  await restore.evaluate(() => window.dispatchEvent(new Event("online")));
+  await delay(4200);
+  assert.equal(attempts.length, 4, "Room expiry must stop polling");
   console.log(
     "Browser passed: WebSocket actions, lost reply, HTTP fallback resubscription and bilingual throttling",
   );

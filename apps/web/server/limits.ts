@@ -22,7 +22,7 @@ const maxIdentities = 4096;
 // by last acceptance, so clearing stale identities visits only the expired prefix.
 function quota(max: number, duration: number) {
   const buckets = new Map<string, number[]>();
-  return (identity: string, now: number): number => {
+  return (identity: string, now: number, consume = true): number => {
     const cutoff = now - duration;
     for (const [key, times] of buckets) {
       if (times[times.length - 1] > cutoff) break;
@@ -34,6 +34,7 @@ function quota(max: number, duration: number) {
     if (!times.length && buckets.size >= maxIdentities) return 1;
     while (times.length && times[0] <= cutoff) times.shift();
     if (times.length >= max) return Math.ceil((times[0] - cutoff) / second);
+    if (!consume) return 0;
     times.push(now);
     buckets.delete(identity);
     buckets.set(identity, times);
@@ -61,9 +62,14 @@ export function limit(action: string, ip: string, seat?: string): number {
   if (action === "poll") return poll(seat, now);
 
   const wait = actions(seat, now);
-  if (wait) return wait;
-  if (action === "catch") return catchCall(seat, now);
-  if (action === "bot") return addBot(seat, now);
-  if (action === "start") return start(seat, now);
-  return 0;
+  // A blocked action must not consume the more specific quota.
+  const specific =
+    action === "catch"
+      ? catchCall
+      : action === "bot"
+        ? addBot
+        : action === "start"
+          ? start
+          : undefined;
+  return Math.max(wait, specific?.(seat, now, !wait) ?? 0);
 }

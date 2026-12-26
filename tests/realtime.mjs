@@ -165,6 +165,7 @@ try {
   assert.equal(pushed.rev, game.rev + 1, "Bot must advance without polling");
   assert.ok(pushed.serverNow >= game.deadline);
 
+  const secondTab = await subscribe(guest);
   for (let i = 0; i < 11; i++) b.send({ action: "poll" });
   for (let i = 0; i < 10; i++) assert.equal((await b.state()).reply, true);
   const limited = await b.next();
@@ -181,9 +182,29 @@ try {
   assert.equal(throttled.headers.get("Retry-After"), "1");
   assert.equal((await throttled.json()).retryAfter, 1);
 
-  const secondTab = await subscribe(guest);
   secondTab.send({ action: "poll" });
   assert.equal((await secondTab.next()).retryAfter, 1);
+  // With no sockets left, the first frame on return must include the bot turn.
+  const late = await api({ action: "create", name: "Late", avatar: 1 });
+  const away = await subscribe(late);
+  await away.act("bot");
+  let turn = await away.act("start", { rev: 0 });
+  turn = await away.act("move", { ids: [], rev: turn.rev });
+  if (turn.drawnCard != null)
+    turn = await away.act("move", { ids: [], rev: turn.rev });
+  assert.equal(turn.turn, 1);
+  const left = once(away.socket, "close", {
+    signal: AbortSignal.timeout(5000),
+  });
+  away.socket.close();
+  await left;
+  await new Promise((resolve) =>
+    setTimeout(resolve, turn.deadline - turn.serverNow + 100),
+  );
+  const back = (await subscribe(late)).initial;
+  assert.ok(back.rev > turn.rev);
+  assert.ok(back.deadline > back.serverNow);
+
   const idle = await connect();
   const timeout = once(idle, "close", { signal: AbortSignal.timeout(9000) });
   assert.equal((await timeout)[0], 1008);

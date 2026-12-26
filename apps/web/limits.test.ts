@@ -68,6 +68,8 @@ test("catch, add bot and start have extra seat-specific limits", (t) => {
   assert.equal(limit("catch", "a", "player"), 1);
   assert.equal(limit("move", "a", "player"), 0);
   for (let i = 0; i < 10; i++) assert.equal(limit("bot", "a", "host"), 0);
+  assert.equal(limit("bot", "a", "host"), 60);
+  assert.equal(limit("start", "a", "host"), 1);
   now += 1000;
   assert.equal(limit("bot", "a", "host"), 59);
   for (let i = 0; i < 5; i++) assert.equal(limit("start", "a", "host"), 0);

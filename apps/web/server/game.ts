@@ -88,7 +88,11 @@ export function dispatch(
     if (typeof id !== "string" || !/^[a-f0-9]{12}$/.test(id))
       throw new GameError("Некоректне запрошення");
     const r = existing;
-    if (!r) throw new GameError("Кімната недоступна");
+    if (!r)
+      return {
+        status: 400,
+        data: { error: "Кімната недоступна", expired: "room" },
+      };
     tracked = r;
     before = revision(r);
     let p = seat;
@@ -96,7 +100,11 @@ export function dispatch(
       p = player(name, avatar);
       r.add(p);
     }
-    if (!p) throw new GameError("Увійди в кімнату");
+    if (!p)
+      return {
+        status: 400,
+        data: { error: "Увійди в кімнату", expired: "seat" },
+      };
     r.seen = now;
     r.tick(now);
     if (action === "declare" || action === "catch")

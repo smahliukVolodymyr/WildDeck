@@ -6,7 +6,8 @@ export type State = ReturnType<Room["view"]> & {
   key: string;
   live?: boolean;
 };
-type Response = State | { error: string; retryAfter?: number };
+type Response =
+  State | { error: string; retryAfter?: number; expired?: "room" | "seat" };
 
 export function useLive(
   state: State | undefined,
@@ -25,6 +26,7 @@ export function useLive(
   const sending = useEffectEvent(busy);
 
   useEffect(() => {
+    setConnected(false);
     if (!id || !key || typeof WebSocket === "undefined") return;
     let stopped = false;
     let socket: WebSocket;

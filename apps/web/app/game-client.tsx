@@ -127,11 +127,12 @@ export default function Home() {
     if (action === "move" && cards.length === 1) motion.launch(cards[0]);
     const n = ++seq.current;
     try {
+      const token = localStorage.getItem("wild-deck:" + code);
       const data = await live.request(
         JSON.stringify({
           action: action === "moveEmpty" ? "move" : action,
           id: code,
-          key: localStorage.getItem("wild-deck:" + code),
+          key: token,
           name,
           avatar,
           ...(action === "create" ? options : {}),
@@ -148,6 +149,17 @@ export default function Home() {
         if (poll && !data.retryAfter) setRetryAt(0);
         if (data.retryAfter && poll)
           setRetryAt(Date.now() + 1000 * data.retryAfter);
+        if (data.expired) {
+          if (localStorage.getItem("wild-deck:" + code) === token)
+            localStorage.removeItem("wild-deck:" + code);
+          last.current = -1;
+          set(undefined);
+          setRetryAt(0);
+          if (data.expired === "room") {
+            room("");
+            history.replaceState({}, "", location.pathname);
+          }
+        }
         msg(data.error);
         return;
       }

@@ -70,7 +70,7 @@ Import `render.yaml` as a Blueprint for one free Docker web service. Render assi
 
 ### Capacity and privacy
 
-Up to 100 active rooms can share one process. A room expires after 60 minutes without an authenticated request or active subscription. Renewing an existing session does not require an extra room. Expired entries are evicted on access or new room creation. This limit is not a throughput guarantee. The privacy dialog describes browser storage and server lifetime. Before public launch, confirm operator contact information, provider log retention and branding rights.
+One process holds up to 50 rooms, including rooms reserved for reconnects. The five-minute grace period starts when the last authenticated socket disconnects or the last authenticated HTTP request completes, whichever is later. Bots do not keep rooms alive. Renewing an existing session does not require an extra room. Expired entries are evicted on access, on room creation and by the 25-second heartbeat even when no requests arrive. This limit is not a throughput guarantee. The privacy dialog describes browser storage and server lifetime. Before public launch, confirm operator contact information, provider log retention and branding rights.
 
 ## Rematch checks
 

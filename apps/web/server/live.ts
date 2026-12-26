@@ -1,7 +1,7 @@
 import type { IncomingMessage, Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 import type { Room } from "@wild-deck/game";
-import { findRoom } from "./rooms";
+import { findRoom, pruneRooms, setConnected } from "./rooms";
 import { clientIp, limit } from "./limits";
 import {
   dispatch,
@@ -52,7 +52,10 @@ function accept(socket: WebSocket, ip: string) {
     if (!session) return;
     const peers = channels.get(session.id);
     peers?.delete(socket);
-    if (!peers?.size) channels.delete(session.id);
+    if (!peers?.size) {
+      channels.delete(session.id);
+      setConnected(session.id, false, Date.now());
+    }
   });
   socket.on("message", (raw, binary) => {
     if (socket.readyState !== WebSocket.OPEN) return;
@@ -82,7 +85,7 @@ function accept(socket: WebSocket, ip: string) {
       session = { id, key };
       peers.set(socket, key);
       channels.set(id, peers);
-      r.seen = Date.now();
+      setConnected(id, true, Date.now());
       send(socket, snapshot(id, r, p));
       return;
     }
@@ -124,6 +127,7 @@ export function installLive(server: Server) {
     });
   });
   const heartbeat = setInterval(() => {
+    pruneRooms(Date.now());
     for (const peer of ws.clients) {
       if (waiting.has(peer)) peer.terminate();
       else if (peer.readyState === WebSocket.OPEN) {
@@ -141,7 +145,7 @@ export function installLive(server: Server) {
         for (const socket of peers.keys()) socket.close(1008);
         continue;
       }
-      r.seen = now;
+
       if (r.phase !== "play") continue;
       const before = revision(r);
       r.tick(now);

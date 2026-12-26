@@ -1,22 +1,29 @@
 import { randomBytes } from "node:crypto";
 import type { Room } from "@wild-deck/game";
 
-const capacity = 100;
-const idleLimit = 60 * 60 * 1000;
+const capacity = 50;
+const idleLimit = 5 * 60 * 1000;
 
-// Share live games across route reloads within this Node.js process.
-const runtime = globalThis as typeof globalThis & {
-  wildDeckRooms?: Map<string, Room>;
-};
-const rooms = (runtime.wildDeckRooms ??= new Map<string, Room>());
+const rooms = new Map<string, Room>();
+const connected = new Set<string>();
 
-function expired(room: Room, now: number) {
-  return now - room.seen >= idleLimit;
+// The WebSocket channel owns the seat count. Only the last disconnect
+// starts the grace period, even when one seat has multiple tabs.
+export function setConnected(id: string, present: boolean, now: number) {
+  const room = rooms.get(id);
+  if (!room) return;
+  if (present) connected.add(id);
+  else connected.delete(id);
+  room.seen = now;
+}
+
+function expired(id: string, room: Room, now: number) {
+  return !connected.has(id) && now - room.seen >= idleLimit;
 }
 
 export function findRoom(id: string, now: number) {
   const room = rooms.get(id);
-  if (room && expired(room, now)) {
+  if (room && expired(id, room, now)) {
     rooms.delete(id);
     return undefined;
   }
@@ -24,11 +31,16 @@ export function findRoom(id: string, now: number) {
   return room;
 }
 
-export function registerRoom(room: Room, now: number) {
-  // Expire idle rooms before checking capacity, without a background timer.
+export function pruneRooms(now: number) {
+  const before = rooms.size;
   for (const [id, existing] of rooms) {
-    if (expired(existing, now)) rooms.delete(id);
+    if (expired(id, existing, now)) rooms.delete(id);
   }
+  return before - rooms.size;
+}
+
+export function registerRoom(room: Room, now: number) {
+  pruneRooms(now);
   if (rooms.size >= capacity) return undefined;
   let id: string;
   do {

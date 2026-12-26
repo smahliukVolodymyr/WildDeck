@@ -81,7 +81,7 @@ export function dispatch(
       if (!code)
         return {
           status: 503,
-          data: { error: "Усі 100 кімнат зайняті. Спробуй пізніше." },
+          data: { error: "Усі 50 кімнат зайняті. Спробуй пізніше." },
         };
       return { status: 200, data: snapshot(code, r, p) };
     }

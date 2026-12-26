@@ -6,13 +6,13 @@ export function Privacy({ english }: { english: boolean }) {
   const paragraphs = english
     ? [
         "Your nickname, avatar and card count are visible to everyone in the room. Use a nickname that does not identify you. Anyone with an invitation can join an open lobby.",
-        "The server holds seats, session keys and cards in memory to run the game. Rooms expire after 60 minutes without activity and are removed on the next access or room creation. A server restart clears all games. We do not keep accounts or match histories.",
+        "The server holds seats, session keys and cards in memory to run the game. Rooms close automatically after 5 minutes without connected players or authenticated requests. Bots do not keep rooms open. A server restart clears all games. We do not keep accounts or match histories.",
         "This browser stores your language, theme and room keys so you can reconnect. Clearing site data removes them and may cost you your seat. Do not share your session key.",
         "Hosting and tunnel providers may process IP addresses and request logs to deliver and protect the service.",
       ]
     : [
         "Учасники кімнати бачать твій нік, аватар і кількість карт. Обирай нік без особистих даних. До відкритої кімнати може приєднатися кожен, хто має запрошення.",
-        "Для гри сервер тримає в пам’яті місця гравців, ключі сесій і карти. Після 60 хвилин без активності кімната стає недоступною й видаляється під час наступного звернення або створення кімнати. Перезапуск сервера очищає всі партії. Ми не ведемо облікових записів та історії ігор.",
+        "Для гри сервер тримає в пам’яті місця гравців, ключі сесій і карти. Кімната автоматично закривається, якщо протягом 5 хвилин немає підключених гравців і запитів від учасників. Боти не продовжують цей час. Перезапуск сервера очищає всі партії. Ми не ведемо облікових записів та історії ігор.",
         "Браузер зберігає мову, тему й ключі кімнат для повторного входу. Якщо очистити дані сайту, ти можеш втратити своє місце. Не передавай нікому ключ сесії.",
         "Провайдери хостингу й тунелю можуть обробляти IP-адреси та журнали запитів для роботи й захисту сервісу.",
       ];

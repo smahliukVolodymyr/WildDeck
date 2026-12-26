@@ -1,8 +1,9 @@
+import { findRoom, pruneRooms, setConnected } from "./server/rooms";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { dispatch, type Command } from "./server/game";
 
-const hour = 60 * 60 * 1000;
+const grace = 5 * 60 * 1000;
 
 let hostNumber = 0;
 function request(
@@ -26,9 +27,9 @@ test("at capacity a live seat can still reconnect, but new rooms must wait for e
   const { id, key } = create();
   const guest = request({ id, action: "join", name: "Guest", avatar: 1 });
   const game = request({ id, key, action: "start", rev: 0 });
-  for (let i = 1; i < 100; i++) create();
+  for (let i = 1; i < 50; i++) create();
   const full = createFull();
-  assert.equal(full.error, "Усі 100 кімнат зайняті. Спробуй пізніше.");
+  assert.equal(full.error, "Усі 50 кімнат зайняті. Спробуй пізніше.");
   const recovered = request({ id, key, action: "poll" });
   assert.deepEqual(recovered.hand, game.hand);
   assert.equal(recovered.me, 0);
@@ -36,9 +37,9 @@ test("at capacity a live seat can still reconnect, but new rooms must wait for e
   assert.equal(rejoined.me, 1);
   assert.equal(rejoined.players.length, 2);
   assert.equal(rejoined.key, guest.key);
-  now = hour - 1;
+  now = grace - 1;
   createFull();
-  now = hour;
+  now = grace;
   const replacement = create();
   assert.notEqual(replacement.id, id);
   const missing = request({ id, key, action: "poll" }, 400);
@@ -46,12 +47,12 @@ test("at capacity a live seat can still reconnect, but new rooms must wait for e
 });
 
 test("authenticated polls renew the idle window, invalid keys and expired invitations do not", (t) => {
-  let now = 2 * hour;
+  let now = 2 * grace;
   t.mock.method(Date, "now", () => now);
   const { id, key } = create();
-  now += hour - 1;
+  now += grace - 1;
   request({ id, key, action: "poll" });
-  now += hour - 1;
+  now += grace - 1;
   request({ id, key: "wrong", action: "poll" }, 400);
   now++;
   const gone = request({ id, key, action: "poll" }, 400);
@@ -61,12 +62,33 @@ test("authenticated polls renew the idle window, invalid keys and expired invita
 });
 
 test("a successful join renews the room for all seats", (t) => {
-  let now = 5 * hour;
+  let now = 5 * grace;
   t.mock.method(Date, "now", () => now);
   const { id, key } = create();
-  now += hour - 1;
+  now += grace - 1;
   request({ id, action: "join", name: "Guest", avatar: 2 });
-  now += hour - 1;
+  now += grace - 1;
   const active = request({ id, key, action: "poll" });
   assert.equal(active.players.length, 2);
+});
+
+test("only live humans protect rooms from cleanup and reconnect resets the grace period", (t) => {
+  let now = 10 * grace;
+  t.mock.method(Date, "now", () => now);
+  const { id, key } = create();
+  request({ id, key, action: "bot" });
+  setConnected(id, true, now);
+  now += 2 * grace;
+  assert.equal(pruneRooms(now), 0);
+  assert.ok(findRoom(id, now));
+  setConnected(id, false, now);
+  now += grace - 1;
+  assert.equal(pruneRooms(now), 0);
+  setConnected(id, true, now);
+  now += grace;
+  assert.ok(findRoom(id, now));
+  setConnected(id, false, now);
+  assert.equal(pruneRooms(now + grace - 1), 0);
+  assert.equal(pruneRooms(now + grace), 1);
+  assert.equal(findRoom(id, now + grace), undefined);
 });

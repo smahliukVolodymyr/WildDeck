@@ -5,8 +5,8 @@ const messages = new Map<string, string>([
   ],
   ["Гру розпочато", "Game started"],
   [
-    "Усі 100 кімнат зайняті. Спробуй пізніше.",
-    "All 100 rooms are in use. Please try again later.",
+    "Усі 50 кімнат зайняті. Спробуй пізніше.",
+    "All 50 rooms are in use. Please try again later.",
   ],
   ["Перевір нік та аватар", "Check your nickname and avatar"],
   [

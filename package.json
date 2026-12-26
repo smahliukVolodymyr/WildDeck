@@ -12,7 +12,7 @@
     "test": "npm run test -w @wild-deck/web",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:browser": "node tests/browser.mjs && node tests/controls.mjs && node tests/layout.mjs && node tests/socket-browser.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/controls.mjs && node tests/layout.mjs && node tests/socket-browser.mjs && tsx tests/buttons.ts",
     "demo": "node tests/demo.mjs",
     "test:catch": "node tests/catch.mjs",
     "test:rematches": "node tests/rematches.mjs",

@@ -209,7 +209,23 @@ try {
   const timeout = once(idle, "close", { signal: AbortSignal.timeout(9000) });
   assert.equal((await timeout)[0], 1008);
   // An authenticated socket survives the subscription deadline.
-  assert.equal((await b.act("poll")).me, guest.me);
+  // Waiting for a room quota can let a turn expire. Validate queued pushes
+  // separately from the direct reply, just as the browser does.
+  b.send({ action: "poll" });
+  const until = Date.now() + 5000;
+  let rev = peer.rev;
+  for (;;) {
+    const remaining = until - Date.now();
+    assert.ok(remaining > 0, "Missing authenticated poll reply");
+    const update = await b.state(remaining);
+    assert.equal(update.me, guest.me);
+    if (update.reply === true) {
+      assert.ok(update.rev >= rev);
+      break;
+    }
+    assert.ok(update.rev > rev, "Unexpected update without a new turn");
+    rev = update.rev;
+  }
   console.log(
     "WebSocket auth, isolation, private pushes, reconnect, bot clock and limits passed",
   );

@@ -1,19 +1,5 @@
 import assert from "node:assert/strict";
-const url = new URL("/api", process.env.GAME_URL || "http://localhost:3000");
-if (!["localhost", "127.0.0.1"].includes(url.hostname))
-  throw Error("Local servers only");
-let requests = 0;
-async function api(body) {
-  requests++;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await response.json();
-  assert.ok(response.ok, data.error);
-  return data;
-}
+import { api, requests } from "./api.mjs";
 const settings = { combo: true, drawUntil: true, stacking: "escalating" };
 const { id, key } = await api({
   action: "create",

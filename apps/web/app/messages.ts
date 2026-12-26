@@ -1,4 +1,8 @@
-﻿const messages = new Map<string, string>([
+const messages = new Map<string, string>([
+  [
+    "Забагато запитів. Спробуй трохи пізніше.",
+    "Too many requests. Please try again shortly.",
+  ],
   ["Гру розпочато", "Game started"],
   [
     "Усі 100 кімнат зайняті. Спробуй пізніше.",

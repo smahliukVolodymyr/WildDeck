@@ -1,6 +1,44 @@
 import { GameError, Room, player } from "@wild-deck/game";
-import { findRoom, registerRoom } from "../../server/rooms";
-export async function POST(req: Request) {
+import { findRoom, registerRoom } from "./rooms";
+import { limit } from "./limits";
+export type Command = {
+  action: string;
+  id?: string;
+  key?: string;
+  name?: string;
+  avatar?: number;
+  rev?: number;
+  ids?: number[];
+  call?: boolean;
+  combo?: boolean;
+  drawUntil?: boolean;
+  stacking?: boolean | "escalating";
+  chosenColor?: number;
+};
+export const roomActions = new Set([
+  "poll",
+  "move",
+  "color",
+  "declare",
+  "catch",
+  "bot",
+  "remove",
+  "start",
+]);
+export function revision(room: Room) {
+  return [room.rev, room.p.length, room.callSeat].join(":");
+}
+export function snapshot(id: string, r: Room, p: Room["current"]) {
+  return { id, key: p.key, live: true, ...r.view(p) };
+}
+export function dispatch(
+  body: Command,
+  ip: string,
+  changed: (id: string, r: Room) => void,
+) {
+  let tracked: Room | undefined;
+  let before: string;
+
   try {
     const {
       action,
@@ -15,8 +53,23 @@ export async function POST(req: Request) {
       drawUntil,
       stacking,
       chosenColor,
-    } = await req.json();
+    } = body ?? {};
     const now = Date.now();
+
+    const existing =
+      typeof id === "string" && /^[a-f0-9]{12}$/.test(id)
+        ? findRoom(id, now)
+        : undefined;
+    const seat = existing?.p.find((x) => !x.bot && x.key === key);
+    const valid =
+      action === "create" || action === "join" || roomActions.has(action);
+    const retryAfter = limit(valid ? action : "unknown", ip, seat?.key);
+    if (retryAfter)
+      return {
+        status: 429,
+        data: { error: "Забагато запитів. Спробуй трохи пізніше.", retryAfter },
+      };
+    if (!valid) throw new GameError("Помилка ходу");
     if (action === "create") {
       const r = new Room();
       const p = player(name, avatar);
@@ -26,17 +79,19 @@ export async function POST(req: Request) {
       r.add(p);
       const code = registerRoom(r, now);
       if (!code)
-        return Response.json(
-          { error: "Усі 100 кімнат зайняті. Спробуй пізніше." },
-          { status: 503 },
-        );
-      return Response.json({ id: code, key: p.key, ...r.view(p) });
+        return {
+          status: 503,
+          data: { error: "Усі 100 кімнат зайняті. Спробуй пізніше." },
+        };
+      return { status: 200, data: snapshot(code, r, p) };
     }
     if (typeof id !== "string" || !/^[a-f0-9]{12}$/.test(id))
       throw new GameError("Некоректне запрошення");
-    const r = findRoom(id, now);
+    const r = existing;
     if (!r) throw new GameError("Кімната недоступна");
-    let p = r.p.find((x) => x.key === key);
+    tracked = r;
+    before = revision(r);
+    let p = seat;
     if (!p && action === "join") {
       p = player(name, avatar);
       r.add(p);
@@ -73,16 +128,18 @@ export async function POST(req: Request) {
       rev === r.rev
     )
       r.move(ids, call === true, now, false, chosenColor);
-    return Response.json({ id, key: p.key, ...r.view(p) });
+    return { status: 200, data: snapshot(id, r, p) };
   } catch (e) {
-    return Response.json(
-      {
+    return {
+      status: 400,
+      data: {
         error:
           e instanceof GameError
             ? e.message
             : "Помилка сервера. Повтори спробу.",
       },
-      { status: 400 },
-    );
+    };
+  } finally {
+    if (tracked && before !== revision(tracked)) changed(body.id, tracked);
   }
 }

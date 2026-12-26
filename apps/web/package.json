@@ -2,17 +2,17 @@
   "name": "@wild-deck/web",
   "private": true,
   "scripts": {
-    "test": "tsx --test game.test.ts turns.test.ts storage.test.ts",
-    "dev": "next dev --webpack",
+    "test": "tsx --test game.test.ts turns.test.ts storage.test.ts limits.test.ts",
+    "dev": "tsx server/index.ts --dev",
     "build": "next build --webpack",
-    "start": "next start"
+    "start": "tsx server/index.ts"
   },
   "dependencies": {
-    "@wild-deck/game": "1.0.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@wild-deck/game": "1.0.0",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "postcss": "^8.5.35",
@@ -20,6 +20,10 @@
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
   }
 }

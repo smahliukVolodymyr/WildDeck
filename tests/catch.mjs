@@ -1,16 +1,6 @@
 ﻿import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-const url = process.env.GAME_URL || "http://localhost:3000/";
-if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname))
-  throw Error("Use a local server");
-async function api(body) {
-  const result = await fetch(new URL("/api", url), {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
-  assert.ok(result.ok);
-  return result.json();
-}
+import { api, base as url } from "./api.mjs";
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || "chrome",
 });
@@ -50,6 +40,8 @@ try {
     const catcher = 1 - target;
     const pollSeats = () =>
       Promise.all(keys.map((key) => api({ action: "poll", id, key })));
+    // Leave the browser a fresh poll and action window for restore and subscribe.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
     const before = await pollSeats();
     assert.equal(before[target].hand.length, 1);
     const pages = await Promise.all(

@@ -42,7 +42,17 @@ A +2 has a fixed color. Both +4 and the color-change card let you choose the nex
 | [packages/game](packages/game) | Turn validation, dealing, recycling, timeouts and bot decisions |
 | [tests](tests)                 | Browser checks with two isolated sessions                       |
 
-The server validates turns and returns only the requesting player's hand. Keep the room token private. Reloading restores a seat on the same browser and origin. The server advances expired turns on the next request. Visible clients poll every 1.5 seconds during play, every 4 seconds in the lobby and every 8 seconds after a win.
+### Live rooms
+
+The custom Node server serves Next.js, HTTP `POST /api` and WebSocket `/live` on one port. Use the workspace scripts so both transports share one room store. Configure proxies and tunnels to preserve the public Host header and forward WebSocket upgrades on that port.
+
+Create, join and reload use HTTP. When the response advertises `live: true`, the browser sends a `subscribe` frame with the room ID and private seat key within six seconds. Keep the key private. Each seat receives only its own hand. Direct action responses carry `reply: true`. Room updates, including bot moves and expired turns, arrive automatically. Polling stops after subscription. On disconnect, visible clients resume HTTP polling and reconnect with exponential backoff from 500 ms to 15 seconds. Unacknowledged moves are never replayed.
+
+### Request limits
+
+Rolling quotas are local to the server process. Per IP, allow 5 creates, 30 joins, 60 WebSocket upgrades and 120 other unauthenticated requests per minute. Only on Render does the server use the final valid IP at the end of X-Forwarded-For. Local tunnels can share a single IP budget.
+
+Each verified seat shares its limits across tabs and transports. Allow 10 polls and 10 actions per second, with additional limits of 5 catches per second, 10 bot additions per minute and 5 round starts per minute. HTTP 429 includes `Retry-After` in seconds. Game responses include `retryAfter` on either transport. Payloads are limited to 8 KiB.
 
 The [Tailwind theme](apps/web/app/theme.css) defines shared colors. The browser remembers manual theme and language selections. Keep interface translations in [i18n.ts](apps/web/app/i18n.ts) and dynamic game messages in [messages.ts](apps/web/app/messages.ts).
 
@@ -60,7 +70,7 @@ Import `render.yaml` as a Blueprint for one free Docker web service. Render assi
 
 ### Capacity and privacy
 
-Up to 100 active rooms can share one process. A room expires after 60 minutes without an authenticated request. Renewing an existing session does not require an extra room. Expired entries are evicted on access or new room creation. This limit is not a throughput guarantee. The privacy dialog describes browser storage and server lifetime. Before public launch, confirm operator contact information, provider log retention and branding rights.
+Up to 100 active rooms can share one process. A room expires after 60 minutes without an authenticated request or active subscription. Renewing an existing session does not require an extra room. Expired entries are evicted on access or new room creation. This limit is not a throughput guarantee. The privacy dialog describes browser storage and server lifetime. Before public launch, confirm operator contact information, provider log retention and branding rights.
 
 ## Rematch checks
 
@@ -68,7 +78,7 @@ Run `npm run test:rematches` against a local server to play five rounds in one r
 
 ## Contributing
 
-Run `npm run test:all` with a local server already running for all unit, browser and multiplayer checks. The tests create temporary rooms. Restart the local preview to clear them.
+Run `npm run test:all` with a local server already running for all unit, browser and multiplayer checks. Run `npm run test:live` for protocol checks alone. The tests create temporary rooms and can pause to respect rolling quotas. Restart the local preview to clear them.
 
 Use English for documentation, code comments, commit messages, issues and pull requests. Keep player-facing text available in both supported languages. Follow [Conventional Commits](https://www.conventionalcommits.org/) for new changes, for example `fix(game): preserve the top discard when recycling cards`.
 

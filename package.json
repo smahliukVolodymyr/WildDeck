@@ -12,13 +12,14 @@
     "test": "npm run test -w @wild-deck/web",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:browser": "node tests/browser.mjs && node tests/controls.mjs && node tests/layout.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/controls.mjs && node tests/layout.mjs && node tests/socket-browser.mjs",
     "demo": "node tests/demo.mjs",
     "test:catch": "node tests/catch.mjs",
     "test:rematches": "node tests/rematches.mjs",
     "tunnel": "node scripts/tunnel.mjs",
     "tunnel:check": "node scripts/tunnel.mjs --check",
-    "test:all": "npm test && npm run test:browser && npm run test:catch && npm run test:rematches",
+    "test:live": "node tests/realtime.mjs",
+    "test:all": "npm test && npm run test:browser && npm run test:catch && npm run test:rematches && npm run test:live",
     "preview": "npm run build && npm start"
   },
   "devDependencies": {

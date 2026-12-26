@@ -56,15 +56,18 @@ input,
   padding: 13px;
   font: inherit;
   justify-content: center;
-  transition: 0.22s;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s,
+    color 0.18s,
+    opacity 0.18s;
 }
 button {
   cursor: pointer;
   font-weight: 650;
 }
-button:where(:not([data-color])):hover:enabled {
+button:where(:not([data-color], .primary, [data-card])):hover:enabled {
   background-color: var(--color-hover);
-  transform: translateY(-2px);
 }
 button:disabled {
   opacity: 0.52;
@@ -274,8 +277,10 @@ input {
 .option svg {
   color: var(--color-hint);
 }
-.primary,
 .primary:hover:enabled {
+  background-color: color-mix(in srgb, var(--color-action) 90%, white);
+}
+.primary {
   background: var(--color-action);
   color: var(--color-button-ink);
   margin: 22px auto 0;
@@ -331,10 +336,26 @@ article {
   padding: 0;
   background: none;
   border: 0;
+  transition:
+    transform 0.18s,
+    opacity 0.18s;
 }
 .hand button.selected {
   transform: translateY(-16px);
   outline: 3px solid var(--color-ink);
+}
+.winner ~ .actions {
+  width: min(100%, 340px);
+  flex-wrap: nowrap;
+}
+.winner ~ .actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 165px;
+  min-height: 48px;
+  padding: 12px 6px;
+  gap: 6px;
+  white-space: nowrap;
 }
 .actions .primary {
   width: 160px;

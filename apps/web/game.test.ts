@@ -1,7 +1,7 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
 import { Room, player } from "@wild-deck/game";
-import { POST } from "./app/api/route";
+import { dispatch, type Command } from "./server/game";
 import { registerRoom } from "./server/rooms";
 import { translate } from "./app/messages";
 test("eight seats, timeout and privacy", () => {
@@ -144,33 +144,32 @@ test("mint matches, color changes and +4 are playable after voluntary draw, but 
         checkDeck(expired);
       }
 });
-const api = async (body: object) =>
-  (
-    await POST(
-      new Request("http://localhost/api", {
-        method: "POST",
-        body: JSON.stringify(body),
-      }),
-    )
-  ).json();
-test("join, reload, reject duplicate move", async () => {
-  const { id, key } = await api({ action: "create", name: "A", avatar: 0 });
-  const b = await api({ action: "join", id, name: "B", avatar: 1 });
-  const a = await api({ id, key, action: "start", rev: 0 });
-  assert.deepEqual((await api({ id, key, action: "poll" })).hand, a.hand);
+let hostNumber = 0;
+function api(body: Command) {
+  if (body.action === "create") hostNumber++;
+  const { status, data } = dispatch(body, "192.0.2." + hostNumber, () => {});
+  assert.equal(status, 200);
+  if ("error" in data) assert.fail(data.error);
+  return data;
+}
+test("join, reload, reject duplicate move", () => {
+  const { id, key } = api({ action: "create", name: "A", avatar: 0 });
+  const b = api({ action: "join", id, name: "B", avatar: 1 });
+  const a = api({ id, key, action: "start", rev: 0 });
+  assert.deepEqual(api({ id, key, action: "poll" }).hand, a.hand);
   const move = { id, key, rev: a.rev, action: "move", ids: [] };
-  const drawn = await api(move);
-  const duplicate = await api(move);
+  const drawn = api(move);
+  const duplicate = api(move);
   assert.equal(duplicate.hand.length, 8);
   assert.equal(duplicate.rev, drawn.rev);
   assert.equal(duplicate.turn, drawn.drawnCard == null ? 1 : 0);
   if (drawn.drawnCard != null) {
-    const passed = await api({ ...move, rev: drawn.rev });
+    const passed = api({ ...move, rev: drawn.rev });
     assert.equal(passed.hand.length, 8);
   }
-  assert.equal((await api({ id, key: b.key, action: "poll" })).turn, 1);
+  assert.equal(api({ id, key: b.key, action: "poll" }).turn, 1);
 });
-test("API catch penalizes only the unannounced bot once and preserves the next player's pending +4", async () => {
+test("API catch penalizes only the unannounced bot once and preserves the next player's pending +4", () => {
   const now = Date.now();
   const r = fixture(
     [
@@ -187,17 +186,17 @@ test("API catch penalizes only the unannounced bot once and preserves the next p
   r.move([11], false, now, false, 3);
   const { rev, end } = r;
   const request = { id, action: "catch", key: r.p[1].key, rev };
-  const caught = await api(request);
+  const caught = api(request);
   assert.deepEqual(caught.hand, [1, 2]);
   assert.equal(caught.callSeat, null);
   assert.equal(caught.turn, 1);
   assert.equal(caught.deadline, end);
   assert.equal(caught.pending, 4);
   assert.equal(caught.players[0].count, 3);
-  await api(request);
-  await api({ ...request, key: r.p[2].key });
+  api(request);
+  api({ ...request, key: r.p[2].key });
   assert.deepEqual(r.p[0].hand, [12, 144, 145]);
-  const paid = await api({ ...request, action: "move", ids: [], rev: r.rev });
+  const paid = api({ ...request, action: "move", ids: [], rev: r.rev });
   assert.deepEqual(paid.hand, [1, 2, 146, 147, 5, 6]);
   assert.equal(paid.turn, 2);
   checkDeck(r);
@@ -224,20 +223,20 @@ test("a bot caught after skipping the opponent keeps its separate follow-up turn
   assert.equal(r.top, 1);
   checkDeck(r);
 });
-test("bot names avoid collisions and only the host can remove a bot before a human seat", async () => {
-  const { id, key } = await api({ action: "create", name: "Бот 1", avatar: 0 });
-  const added = await api({ action: "bot", id, key });
+test("bot names avoid collisions and only the host can remove a bot before a human seat", () => {
+  const { id, key } = api({ action: "create", name: "Бот 1", avatar: 0 });
+  const added = api({ action: "bot", id, key });
   assert.equal(added.players[1].name, "Бот 2");
   assert.equal(added.players[1].bot, true);
-  const guest = await api({ action: "join", id, name: "Guest", avatar: 2 });
-  const denied = await api({ action: "remove", id, key: guest.key });
+  const guest = api({ action: "join", id, name: "Guest", avatar: 2 });
+  const denied = api({ action: "remove", id, key: guest.key });
   assert.equal(denied.players.length, 3);
-  const removed = await api({ action: "remove", id, key });
+  const removed = api({ action: "remove", id, key });
   assert.deepEqual(
     removed.players.map((p: { name: string }) => p.name),
     ["Бот 1", "Guest"],
   );
-  assert.equal((await api({ action: "poll", id, key: guest.key })).me, 1);
+  assert.equal(api({ action: "poll", id, key: guest.key }).me, 1);
 });
 test("English notes preserve player names, card counts and callouts", () => {
   const note = "Бот 2 • Розворот ×3 • Фініш!";
@@ -257,8 +256,14 @@ test("English notes preserve player names, card counts and callouts", () => {
     "Аня • Empty deck, turn passed",
   );
 });
-test("room errors and connection failures are localized", async () => {
-  const result = await api({ action: "poll", id: "invalid" });
+test("room errors and connection failures are localized", () => {
+  const { status, data: result } = dispatch(
+    { action: "poll", id: "invalid" },
+    "192.0.2.1",
+    () => {},
+  );
+  assert.equal(status, 400);
+  assert.ok("error" in result);
   assert.equal(translate(result.error, true), "Invalid invitation");
   assert.equal(
     translate("Немає зв’язку. Перевір мережу.", true),
@@ -398,29 +403,20 @@ test("multiple-card turns can still use single draws", () => {
   assert.equal(r.p[0].hand.length, 8);
   assert.equal(r.deck.length, 3);
 });
-test("every combination of room settings survives session restore", async () => {
-  const api = async (body: object) =>
-    (
-      await POST(
-        new Request("http://localhost/api", {
-          method: "POST",
-          body: JSON.stringify(body),
-        }),
-      )
-    ).json();
+test("every combination of room settings survives session restore", () => {
   for (let mask = 0; mask < 8; mask++) {
     const flags = {
       combo: Boolean(mask & 1),
       drawUntil: Boolean(mask & 2),
       stacking: Boolean(mask & 4),
     };
-    const { id, key } = await api({
+    const { id, key } = api({
       action: "create",
       name: "Host",
       avatar: 0,
       ...flags,
     });
-    const { combo, drawUntil, stacking } = await api({
+    const { combo, drawUntil, stacking } = api({
       action: "poll",
       id,
       key,
@@ -687,4 +683,30 @@ test("a bot waits five seconds and publishes the entire discard in order", () =>
   assert.equal(r.turn, 1);
   r.tick(5100);
   assert.deepEqual(r.view(r.p[2]).lastPlay, { seat: 1, cards: [4, 16, 28] });
+});
+
+test("a rejected action still publishes a turn that expired during dispatch", (t) => {
+  const room = new Room();
+  const host = player("Host", 0);
+  room.add(host);
+  room.add(player("Guest", 1));
+  const now = Date.now();
+  const id = registerRoom(room, now);
+  room.start(now);
+  const before = room.rev;
+  const deadline = room.end;
+  t.mock.method(Date, "now", () => deadline);
+  const changes: number[] = [];
+  const result = dispatch(
+    { action: "bot", id, key: host.key },
+    "192.0.2.222",
+    (code, updated) => {
+      assert.equal(code, id);
+      changes.push(updated.rev);
+    },
+  );
+  assert.equal(result.status, 400);
+  assert.deepEqual(changes, [before + 1]);
+  assert.equal(room.turn, 1);
+  assert.equal(room.p.length, 2);
 });

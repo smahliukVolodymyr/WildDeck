@@ -24,13 +24,13 @@ import { useHandLayout } from "./components/use-hand-layout";
 import { RulesModal } from "./components/rules-modal";
 import { Privacy } from "./components/privacy";
 import { rank, color, wild, canStack } from "@wild-deck/game/cards";
-import type { Room } from "@wild-deck/game";
+import { useLive, type State } from "./use-live";
 import { ThemeToggle } from "./theme-toggle";
 import { Avatar, avatars } from "./avatar";
 import { Logo } from "./logo";
 import { translate } from "./messages";
 import { ui, avatarNames } from "./i18n";
-type State = ReturnType<Room["view"]> & { key: string; id: string };
+
 export default function Home() {
   const [english, setEnglish] = useState(false);
   const language = english ? "en" : "uk";
@@ -80,6 +80,36 @@ export default function Home() {
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
   }, [s?.drawnCard, handRef]);
+  const [retryAt, setRetryAt] = useState(0);
+  function accept(data: State, poll: boolean) {
+    if (
+      !poll ||
+      last.current !== data.rev ||
+      error === "offline" ||
+      retryAt > 0
+    )
+      msg("");
+    // A catch changes the recipient's hand without starting a new turn.
+    if (last.current !== data.rev || s?.callSeat !== data.callSeat)
+      motion.capture();
+    if (last.current !== data.rev) {
+      lastTap.current = null;
+      pick(data.drawnCard != null ? [data.drawnCard] : []);
+      say(data.me === data.turn && !!data.calledBeforeColor);
+      last.current = data.rev;
+    }
+
+    setRetryAt(0);
+    set(data);
+  }
+  const live = useLive(
+    s,
+    (data) => {
+      if (polling.current && !busy.current) ++seq.current;
+      accept(data, true);
+    },
+    () => busy.current,
+  );
   async function send(
     action: string,
     code = id,
@@ -87,55 +117,62 @@ export default function Home() {
     chosenColor?: number,
   ) {
     const poll = action === "poll";
-    if (busy.current || (poll && polling.current)) return;
+    if (
+      busy.current ||
+      (poll && (polling.current || live.active.current || Date.now() < retryAt))
+    )
+      return;
     if (poll) polling.current = true;
     if (!poll) busy.current = true;
     if (action === "move" && cards.length === 1) motion.launch(cards[0]);
     const n = ++seq.current;
     try {
-      const data = await (
-        await fetch("/api", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: action === "moveEmpty" ? "move" : action,
-            id: code,
-            key: localStorage.getItem("wild-deck:" + code),
-            name,
-            avatar,
-            ...(action === "create" ? options : {}),
-            rev: s?.rev,
-            ids: action === "moveEmpty" ? [] : cards,
-            chosenColor,
-            call,
-          }),
-          signal: AbortSignal.timeout(7000),
-        })
-      ).json();
+      const token = localStorage.getItem("wild-deck:" + code);
+      const data = await live.request(
+        JSON.stringify({
+          action: action === "moveEmpty" ? "move" : action,
+          id: code,
+          key: token,
+          name,
+          avatar,
+          ...(action === "create" ? options : {}),
+          rev: s?.rev,
+          ids: action === "moveEmpty" ? [] : cards,
+          chosenColor,
+          call,
+        }),
+      );
       if (n !== seq.current) return;
-      if (!poll && (data.error || data.rev === last.current))
+      if (!poll && ("error" in data || data.rev === last.current))
         motion.cancelLaunch();
-      if (data.error) {
+      if ("error" in data) {
+        if (poll && !data.retryAfter) setRetryAt(0);
+        if (data.retryAfter && poll)
+          setRetryAt(Date.now() + 1000 * data.retryAfter);
+        if (data.expired) {
+          if (localStorage.getItem("wild-deck:" + code) === token)
+            localStorage.removeItem("wild-deck:" + code);
+          last.current = -1;
+          set(undefined);
+          setRetryAt(0);
+          if (data.expired === "room") {
+            room("");
+            history.replaceState({}, "", location.pathname);
+          }
+        }
         msg(data.error);
         return;
-      }
-      if (!poll || last.current !== data.rev || error === "offline") msg("");
-      // A catch changes the recipient's hand without starting a new turn.
-      if (last.current !== data.rev || s?.callSeat !== data.callSeat)
-        motion.capture();
-      if (last.current !== data.rev) {
-        lastTap.current = null;
-        pick(data.drawnCard != null ? [data.drawnCard] : []);
-        say(data.me === data.turn && !!data.calledBeforeColor);
-        last.current = data.rev;
       }
       if (action === "create") history.replaceState({}, "", "?room=" + data.id);
       localStorage.setItem("wild-deck:" + data.id, data.key);
       room(data.id);
-      set(data);
+      accept(data, poll);
     } catch {
       if (!poll) motion.cancelLaunch();
-      if (n === seq.current) msg("offline");
+      if (n === seq.current) {
+        setRetryAt(0);
+        msg("offline");
+      }
     } finally {
       if (poll) polling.current = false;
       else busy.current = false;
@@ -151,14 +188,19 @@ export default function Home() {
     if (!id || s || !localStorage.getItem("wild-deck:" + id)) return;
     const restore = () => void send("poll", id);
     window.addEventListener("online", restore);
-    const timer = error === "offline" ? setInterval(restore, 5000) : undefined;
+    const timer =
+      retryAt > 0
+        ? setTimeout(restore, Math.max(0, retryAt - Date.now()) + 20)
+        : error === "offline"
+          ? setInterval(restore, 5000)
+          : undefined;
     return () => {
       window.removeEventListener("online", restore);
       clearInterval(timer);
     };
-  }, [id, s, error]);
+  }, [id, s, error, retryAt]);
   useEffect(() => {
-    if (!s) return;
+    if (!s || live.connected) return;
     const refresh = () => {
       if (!document.hidden) void send("poll");
     };
@@ -177,7 +219,7 @@ export default function Home() {
       clearInterval(t);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [s, id, error]);
+  }, [s, id, error, live.connected, retryAt]);
   const mine = s?.turn === s?.me,
     host = s?.me === 0,
     playing = s?.phase === "play",

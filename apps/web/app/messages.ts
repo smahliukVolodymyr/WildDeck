@@ -1,8 +1,12 @@
-﻿const messages = new Map<string, string>([
+const messages = new Map<string, string>([
+  [
+    "Забагато запитів. Спробуй трохи пізніше.",
+    "Too many requests. Please try again shortly.",
+  ],
   ["Гру розпочато", "Game started"],
   [
-    "Усі 100 кімнат зайняті. Спробуй пізніше.",
-    "All 100 rooms are in use. Please try again later.",
+    "Усі 50 кімнат зайняті. Спробуй пізніше.",
+    "All 50 rooms are in use. Please try again later.",
   ],
   ["Перевір нік та аватар", "Check your nickname and avatar"],
   [
